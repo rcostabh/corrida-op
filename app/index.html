@@ -105,6 +105,7 @@ li:first-child>.ag-i{border-top:0}
 .tl-r{font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .tl-v{font:800 28px/1.1 var(--font);color:var(--ink)}
 .tl-n{font-size:12px;color:var(--muted)}
+.tl-hoje{color:var(--ink);font-weight:700}
 .fns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fn{border:0;background:var(--surface-2);color:var(--ink);border-radius:18px;padding:16px 10px;min-height:92px;display:grid;justify-items:center;align-content:center;gap:8px;font:600 14px var(--font);cursor:pointer;text-align:center}
 .fn:active{transform:scale(.97)}
@@ -262,7 +263,7 @@ li:first-child>.ag-i{border-top:0}
   };
   const guarda = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 
-  const VERSAO = '2026-11-24 · números iguais aos da agenda';
+  const VERSAO = '2026-12-01 · agendamentos do mês e dias úteis de dezembro';
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
     let recarregou = false;
@@ -362,13 +363,17 @@ li:first-child>.ag-i{border-top:0}
       ymd(sexta.getFullYear(), sexta.getMonth(), sexta.getDate())]);
     return f;
   }
-  // dias úteis = segunda a sábado, sem domingo e sem feriado nacional
+  // dias úteis = segunda a sábado, sem domingo e sem feriado nacional.
+  // Fim de ano: 25 e 26/12 fechado; 24 e 31/12 só até 13h (meio dia).
+  const DIA_PESO = { '12-24': .5, '12-25': 0, '12-26': 0, '12-31': .5 };
+  function pesoDia(a, m, d){
+    if (new Date(a, m, d).getDay() === 0 || feriadosNacionais(a).has(ymd(a, m, d))) return 0;
+    const k = String(m + 1).padStart(2, '0')+'-'+String(d).padStart(2, '0');
+    return k in DIA_PESO ? DIA_PESO[k] : 1;
+  }
   function diasUteis(a, m, ate){
-    const fer = feriadosNacionais(a), n = new Date(a, m + 1, 0).getDate(); let total = 0, ate_hoje = 0;
-    for (let d = 1; d <= n; d++){
-      if (new Date(a, m, d).getDay() === 0 || fer.has(ymd(a, m, d))) continue;
-      total++; if (d <= ate) ate_hoje++;
-    }
+    const n = new Date(a, m + 1, 0).getDate(); let total = 0, ate_hoje = 0;
+    for (let d = 1; d <= n; d++){ const p = pesoDia(a, m, d); total += p; if (d <= ate) ate_hoje += p; }
     return { total, decorridos: ate_hoje };
   }
   async function inicioCarregar(){
@@ -376,19 +381,21 @@ li:first-child>.ag-i{border-top:0}
     const agora = new Date(), a = agora.getFullYear(), m = agora.getMonth();
     // teles e gerente: mesmos números da Agenda das teles do painel (visitas = atendidos, vendas = fechados)
     const daAgenda = ehTele() || eu.papel === 'gerente';
-    let r;
+    let r, ags = null;
     if (daAgenda){
       await motivosCarregar();
-      let q = sb.from('agendamentos').select('status,tipo,motivo_id').is('excluido_em', null).gte('data_agendamento', ymd(a, m, 1)).lte('data_agendamento', ymd(a, m, new Date(a, m + 1, 0).getDate())).limit(5000);
+      let q = sb.from('agendamentos').select('status,tipo,motivo_id,data_agendamento').is('excluido_em', null).gte('data_agendamento', ymd(a, m, 1)).lte('data_agendamento', ymd(a, m, new Date(a, m + 1, 0).getDate())).limit(5000);
       q = eu.papel === 'gerente' ? q.in('clinica_id', minhasClin.length ? minhasClin : [0]) : q.eq('tele_id', eu.id);
       r = await q;
-      if (!r.error) r = { data: [agNumeros(r.data || [])] };
+      if (!r.error){ ags = r.data || []; r = { data: [agNumeros(ags)] }; }
     } else r = await sb.rpc('resumo_mes', { p_ini: ymd(a, m, 1) });
     if (aba !== 'inicio') return;
     const du = diasUteis(a, m, agora.getDate()), linha = r.data && r.data[0] ? r.data[0] : { visitas: 0, vendas: 0 };
     const vis = Number(linha.visitas) || 0, ven = Number(linha.vendas) || 0;
     const aprov = vis > 0 ? Math.round(ven / vis * 100) : null;
     const proj = x => du.decorridos > 0 ? Math.round(x / du.decorridos * du.total) : null;
+    const nDia = x => String(x).replace('.', ',');
+    const hj = hoje(), agHoje = ags ? ags.filter(g => g.data_agendamento === hj).length : 0;
     const tile = (rot, val, nota) => '<div class="tl"><span class="tl-r">'+rot+'</span><b class="tl-v">'+val+'</b><span class="tl-n">'+(nota || '&nbsp;')+'</span></div>';
     const erroR = r.error ? '<div class="err">'+esc(msgErro(r.error))+'</div>' : '';
     const fn = (aba_, ico, tx) => '<button type="button" class="fn" data-ir="'+aba_+'">'+ICONES[ico]+'<span>'+tx+'</span></button>';
@@ -398,7 +405,8 @@ li:first-child>.ag-i{border-top:0}
       + tile('Visitas', vis, proj(vis) != null ? 'projeção '+proj(vis) : '')
       + tile('Vendas', ven, proj(ven) != null ? 'projeção '+proj(ven) : '')
       + tile('Aproveitamento', aprov != null ? aprov+'%' : '—', 'vendas ÷ visitas')
-      + tile('Dias úteis', du.decorridos+' de '+du.total, 'seg. a sáb., sem feriados')
+      + (ags ? tile('Agendamentos', ags.length, 'no mês · <b class="tl-hoje">hoje: '+agHoje+'</b>')
+             : tile('Dias úteis', nDia(du.decorridos)+' de '+nDia(du.total), 'seg. a sáb., sem feriados'))
       + '</div></div>'
       + '<div class="card"><h2>O que você quer fazer?</h2><div class="fns">'
       + (ehTele() ? fn('agenda','agenda','Agendamentos') : '')

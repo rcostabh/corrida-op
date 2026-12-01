@@ -687,6 +687,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.45.0', '2026-12-01', 'Projeção de vendas: 25 e 26/12 não contam como dia útil e 24 e 31/12 contam como meio dia (só até 13h). App das teles: o card Dias úteis deu lugar a Agendamentos, com o total do mês e o de hoje.'],
     ['1.44.1', '2026-11-24', 'Agenda das teles: a lista do filtro de Status ficou compacta, com a caixinha pequena ao lado de cada status, e mostra sempre o total filtrado (ex.: Total 12).'],
     ['1.44.0', '2026-11-24', 'Agenda das teles: na lista Agendamentos do período, o filtro de Status aceita vários status ao mesmo tempo (ex.: Confirmado + Agendado). Clique no filtro, marque os que quiser; "Todos" limpa.'],
     ['1.43.0', '2026-11-23', 'Agenda das teles: novo resultado Fechou com NUV, ao lado de Fechado. Conta como venda normal e marca também a venda do parceiro NUV. Os totais mostram Vendas com NUV, a legenda tem Com NUV (clique para ver os nomes) e o Excel traz a coluna. Num fechado dá para incluir ou tirar o NUV depois.'],
@@ -2558,7 +2559,8 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     for (let d = new Date(ini+'T12:00:00'), e = new Date(fim+'T12:00:00'); d <= e; d.setDate(d.getDate() + 1)){
       if (d.getDay() === 0) continue;
       const iso = d.getFullYear()+'-'+String(d.getMonth() + 1).padStart(2, '0')+'-'+String(d.getDate()).padStart(2, '0');
-      if (!feriadosBR(d.getFullYear()).has(iso)) n++;
+      if (feriadosBR(d.getFullYear()).has(iso)) continue;
+      const k = iso.slice(5); n += k === '12-25' || k === '12-26' ? 0 : k === '12-24' || k === '12-31' ? .5 : 1; // fim de ano: 25 e 26 fechado; 24 e 31 até 13h
     }
     return n;
   }
@@ -2579,7 +2581,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   /* projeção de vendas: sempre do mês atual, só muda com tele e clínica (nunca com o período) */
   const agProjKey = () => (AG.tele || '')+'|'+(AG.clin || '')+'|'+hoje().slice(0, 7);
   function agProjTile(P){
-    return '<div class="ag-tl" id="ag-proj"><span>Projeção de vendas</span><b>'+P.proj+'</b><small>'+P.dec+' de '+P.tot+' dias úteis · '+P.ven+' venda'+(P.ven === 1 ? '' : 's')+' no mês</small></div>';
+    return '<div class="ag-tl" id="ag-proj"><span>Projeção de vendas</span><b>'+P.proj+'</b><small>'+String(P.dec).replace('.', ',')+' de '+String(P.tot).replace('.', ',')+' dias úteis · '+P.ven+' venda'+(P.ven === 1 ? '' : 's')+' no mês</small></div>';
   }
   async function agProjCarregar(){
     const key = agProjKey(); if (AG.proj && AG.proj.key === key) return;
@@ -3323,7 +3325,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     }
     el.innerHTML = '<div class="ds-tot"><span class="eyebrow">'+esc(sub)+'</span><h3 class="ds-tt">'+esc(titulo)+'</h3>'
       + '<div class="ds-tg"><div><span>Visitas</span><b>'+V.toLocaleString('pt-BR')+'</b></div><div><span>Vendas</span><b>'+S.toLocaleString('pt-BR')+'</b></div></div>'
-      + (pjT.proj === null ? '' : '<div class="ds-pc"><span>Projeção de vendas no mês</span><b>'+pjT.proj.toLocaleString('pt-BR')+'</b><small>'+pjT.dec+' de '+pjT.tot+' dias úteis</small></div>')
+      + (pjT.proj === null ? '' : '<div class="ds-pc"><span>Projeção de vendas no mês</span><b>'+pjT.proj.toLocaleString('pt-BR')+'</b><small>'+String(pjT.dec).replace('.', ',')+' de '+String(pjT.tot).replace('.', ',')+' dias úteis</small></div>')
       + '<div class="ds-pc"><span>% de fechamento</span><b>'+pf1(pc)+'</b></div><small>'+em.length+' clínica'+(em.length === 1 ? '' : 's')+' · '+esc(new Date(DS.ano, DS.mes, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))+'</small></div>'+tipos+lista;
   }
   document.addEventListener('click', e => {
