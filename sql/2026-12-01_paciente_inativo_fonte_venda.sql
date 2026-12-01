@@ -4,7 +4,8 @@
 alter table agendamentos add column if not exists fonte_venda text;
 alter table agendamentos drop constraint if exists agendamentos_fonte_venda_ok;
 alter table agendamentos add constraint agendamentos_fonte_venda_ok check (fonte_venda is null or fonte_venda in ('lead','indicacao','repique'));
--- Se existir CHECK de status em agendamentos, recriar incluindo 'inativo' (conferir o nome antes).
+alter table agendamentos drop constraint if exists agendamentos_status_check;
+alter table agendamentos add constraint agendamentos_status_check check (status = any (array['agendado','confirmado','atendido','fechado','nao_fechou','faltou','nao_apto','inativo']));
 
 -- gatilho: nuv e fonte só existem em agendamento fechado
 create or replace function _ag_nuv_so_fechado() returns trigger language plpgsql as $$
