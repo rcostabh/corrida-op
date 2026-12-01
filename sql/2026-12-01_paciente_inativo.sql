@@ -1,6 +1,0 @@
--- Paciente inativo: novo resultado do agendamento (status 'inativo').
--- PRECISA SER APLICADO NO SUPABASE antes de publicar o site/app 1.46.0.
--- 1) Se houver CHECK de status em agendamentos, incluir 'inativo' (ver nome com:
---    select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid='public.agendamentos'::regclass and contype='c';)
--- 2) definir_resultado: aceitar 'inativo' igual a 'nao_apto' (pode a partir do dia do atendimento; bloqueado se já fechado/não fechou);
---    no 'desfazer', inativo volta para 'confirmado'.
