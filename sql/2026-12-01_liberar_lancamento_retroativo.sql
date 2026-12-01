@@ -1,0 +1,3 @@
+-- 2026-12-01: migration liberar_lancamento_retroativo
+-- Parâmetro 'lancamento_livre_desde' (parametros): gerente lança/corrige lançamentos da Corrida com data a partir dele, sem o limite de 7 dias.
+-- Ativado com '2026-11-01'. Para voltar ao normal: delete from parametros where chave = 'lancamento_livre_desde';
