@@ -280,6 +280,7 @@ table.pd tr.cl td{background:color-mix(in srgb,#14b8a6 13%,var(--surface))!impor
 .ag-c.nc{background:color-mix(in srgb,#b7791f 18%,var(--surface));border-left-color:#b7791f}.ag-c.nc b{color:#8a5a12}
 .ag-st.nc{background:color-mix(in srgb,#b7791f 22%,transparent);color:#8a5a12}
 .ag-leg i.na{--c:#6b5ca5;background:color-mix(in srgb,#6b5ca5 18%,var(--surface))}.ag-leg button.lg.na{--c:#6b5ca5}.ag-c.na{background:color-mix(in srgb,#6b5ca5 16%,var(--surface));border-left-color:#6b5ca5}.ag-c.na b{color:#4d3f86}.ag-st.na{background:color-mix(in srgb,#6b5ca5 22%,transparent);color:#4d3f86}
+.ag-leg i.in{--c:#64748b;background:color-mix(in srgb,#64748b 18%,var(--surface))}.ag-leg button.lg.in{--c:#64748b}.ag-c.in{background:color-mix(in srgb,#64748b 14%,var(--surface));border-left-color:#64748b}.ag-c.in b{color:#475569}.ag-st.in{background:color-mix(in srgb,#64748b 22%,transparent);color:#475569}
 .ag-h .ag-ht{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-body);font-weight:600;font-size:calc(10.5px * var(--z,1));color:var(--ink)}
 .ag-tab{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
 .ag-tab button{border:0;background:var(--surface-2);color:var(--ink);font:600 12px var(--font-body);padding:6px 14px;border-radius:999px;cursor:pointer;min-height:30px}
@@ -687,6 +688,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.46.0', '2026-12-01', 'Agenda das teles: novo resultado Paciente inativo (o paciente já era cliente inativo da clínica; não entra nas visitas nem nas taxas). E, ao marcar Fechado ou Fechou com NUV, a tele escolhe a fonte da venda: Lead, Indicação ou Repique. A fonte aparece no agendamento, no histórico e no Excel, e os totais mostram as vendas por fonte.'],
     ['1.45.0', '2026-12-01', 'Projeção de vendas: 25 e 26/12 não contam como dia útil e 24 e 31/12 contam como meio dia (só até 13h). App das teles: o card Dias úteis deu lugar a Agendamentos, com o total do mês e o de hoje.'],
     ['1.44.1', '2026-11-24', 'Agenda das teles: a lista do filtro de Status ficou compacta, com a caixinha pequena ao lado de cada status, e mostra sempre o total filtrado (ex.: Total 12).'],
     ['1.44.0', '2026-11-24', 'Agenda das teles: na lista Agendamentos do período, o filtro de Status aceita vários status ao mesmo tempo (ex.: Confirmado + Agendado). Clique no filtro, marque os que quiser; "Todos" limpa.'],
@@ -2570,13 +2572,13 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     return { proj: dec > 0 ? Math.round(ven / dec * tot) : null, dec, tot };
   }
   const AG = { ini: mesIni(), fim: hoje(), dia: hoje(), vis: 'dia', tk: 0, tele: '', clin: '', st: '', cat: '', gq: '', gcl: '', gmo: '', gtl: '', gst: [], ord: { k: 'data', d: -1 }, agrup: 'clin', teles: [], clinicas: [], motivos: [], todos: [] };
-  const AG_ST = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', fechado: 'Fechado', nao_fechou: 'Não fechou', nao_compareceu: 'Não compareceu', nao_apto: 'Não apto', faltou: 'Não compareceu' };
+  const AG_ST = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', fechado: 'Fechado', nao_fechou: 'Não fechou', nao_compareceu: 'Não compareceu', nao_apto: 'Não apto', inativo: 'Paciente inativo', faltou: 'Não compareceu' };
   const agTag = g => g.tipo === 'retorno' ? ' ↩ retorno' : g.tipo === 'acompanhante' ? ' + acompanhante' : '';
   const agVis = g => g.tipo !== 'retorno' && (g.status === 'atendido' || g.status === 'fechado' || (g.status === 'nao_fechou' && !agNC(g)));   /* retorno conta venda, não visita */
   const agNC = g => g.status === 'nao_fechou' && (AG.motivos.find(x => x.id === g.motivo_id) || {}).nome === 'Paciente não compareceu';
   const agKey = g => g.status === 'faltou' || agNC(g) ? 'nao_compareceu' : g.status;
-  const agStCls = st => st === 'confirmado' ? 'ok' : st === 'atendido' ? 'at' : st === 'fechado' ? 'fe' : st === 'nao_fechou' ? 'nf' : st === 'nao_compareceu' || st === 'faltou' ? 'nc' : st === 'nao_apto' ? 'na' : '';
-  const agIco = st => st === 'confirmado' ? '✓ ' : st === 'atendido' ? '● ' : st === 'fechado' ? '★ ' : st === 'nao_fechou' ? '✕ ' : st === 'nao_compareceu' || st === 'faltou' ? '⊘ ' : st === 'nao_apto' ? '⊗ ' : '';
+  const agStCls = st => st === 'confirmado' ? 'ok' : st === 'atendido' ? 'at' : st === 'fechado' ? 'fe' : st === 'nao_fechou' ? 'nf' : st === 'nao_compareceu' || st === 'faltou' ? 'nc' : st === 'nao_apto' ? 'na' : st === 'inativo' ? 'in' : '';
+  const agIco = st => st === 'confirmado' ? '✓ ' : st === 'atendido' ? '● ' : st === 'fechado' ? '★ ' : st === 'nao_fechou' ? '✕ ' : st === 'nao_compareceu' || st === 'faltou' ? '⊘ ' : st === 'nao_apto' ? '⊗ ' : st === 'inativo' ? '◐ ' : '';
   const agConf = g => !!g.confirmado_em || g.status === 'confirmado' || g.status === 'atendido' || g.status === 'fechado' || (g.status === 'nao_fechou' && !agNC(g));
   /* projeção de vendas: sempre do mês atual, só muda com tele e clínica (nunca com o período) */
   const agProjKey = () => (AG.tele || '')+'|'+(AG.clin || '')+'|'+hoje().slice(0, 7);
@@ -2594,8 +2596,8 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     AG.proj = { key, ven, dec: pj.dec, tot: pj.tot, proj: pj.proj == null ? 0 : pj.proj };
     $('#ag-proj').outerHTML = agProjTile(AG.proj);
   }
-  const agTotais = l => ({ n: l.length, conf: l.filter(agConf).length, aten: l.filter(agVis).length, fech: l.filter(g => g.status === 'fechado').length, nuv: l.filter(agNuv).length });
-  const agTxtTot = t => t.n+' agendamento'+(t.n === 1 ? '' : 's')+', '+t.conf+' confirmado'+(t.conf === 1 ? '' : 's')+', '+t.aten+' atendido'+(t.aten === 1 ? '' : 's')+', '+t.fech+' fechamento'+(t.fech === 1 ? '' : 's')+(t.nuv ? ' ('+t.nuv+' com NUV)' : '');
+  const agTotais = l => ({ n: l.length, conf: l.filter(agConf).length, aten: l.filter(agVis).length, fech: l.filter(g => g.status === 'fechado').length, nuv: l.filter(agNuv).length, fontes: FONTES_V.map(x => [x[1], l.filter(g => g.status === 'fechado' && g.fonte_venda === x[0]).length]) });
+  const agTxtTot = t => t.n+' agendamento'+(t.n === 1 ? '' : 's')+', '+t.conf+' confirmado'+(t.conf === 1 ? '' : 's')+', '+t.aten+' atendido'+(t.aten === 1 ? '' : 's')+', '+t.fech+' fechamento'+(t.fech === 1 ? '' : 's')+(t.nuv ? ' ('+t.nuv+' com NUV)' : '')+(t.fontes && t.fontes.some(x => x[1]) ? ' · '+t.fontes.filter(x => x[1]).map(x => x[0]+' '+x[1]).join(', ') : '');
   const AG_CATS = [['todos', 'Agendamentos', 'ag0', '', 'Todos os agendamentos do período', g => true],
     ['conf', 'Confirmaram', 'ok', '✓ ', 'Confirmaram a visita (inclui quem já tem resultado)', g => agConf(g)],
     ['aten', 'Atendidos', 'at', '● ', 'Vieram à clínica (atendidos, fechados e não fechados). Retorno não conta como nova visita', agVis],
@@ -2603,7 +2605,8 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     ['nuv', 'Com NUV', 'fe', '◆ ', 'Dos fechamentos, os que também venderam o parceiro NUV', g => agNuv(g)],
     ['nfech', 'Não fecharam', 'nf', '✕ ', 'Dos atendidos, não fecharam (com motivo)', g => g.status === 'nao_fechou' && !agNC(g) && g.tipo !== 'retorno'],
     ['nc', 'Não compareceram', 'nc', '⊘ ', 'Agendados que não vieram à clínica (inclui o automático, 1 hora depois do horário)', g => agNC(g) || g.status === 'faltou'],
-    ['na', 'Não aptos', 'na', '⊗ ', 'Pacientes que vieram mas não estão aptos ao tratamento; não entram nas visitas nem nas taxas', g => g.status === 'nao_apto']];
+    ['na', 'Não aptos', 'na', '⊗ ', 'Pacientes que vieram mas não estão aptos ao tratamento; não entram nas visitas nem nas taxas', g => g.status === 'nao_apto'],
+    ['in', 'Inativos', 'in', '◐ ', 'Pacientes que já eram clientes inativos da clínica; não entram nas visitas nem nas taxas', g => g.status === 'inativo']];
   const agLegenda = () => '<div class="ag-leg" data-lg role="group" aria-label="Legenda e totais"></div>';
   const agLegAtualiza = () => {
     const els = $$('.ag-leg[data-lg]'); if (!els.length) return;
@@ -2618,7 +2621,9 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   }
   const agChip = st => '<span class="ag-st '+agStCls(st)+'">'+(AG_ST[st] || 'Agendado')+'</span>';
   const agNuv = g => g.status === 'fechado' && !!g.nuv;
-  const agChipG = g => agChip(agKey(g))+(agNuv(g) ? ' <span class="ag-st fe">+ NUV</span>' : '');
+  const FONTES_V = [['lead', 'Lead'], ['indicacao', 'Indicação'], ['repique', 'Repique']];
+  const fonteTxt = f => (FONTES_V.find(x => x[0] === f) || [, ''])[1];
+  const agChipG = g => agChip(agKey(g))+(agNuv(g) ? ' <span class="ag-st fe">+ NUV</span>' : '')+(g.status === 'fechado' && g.fonte_venda ? ' <span class="ag-st">'+esc(fonteTxt(g.fonte_venda))+'</span>' : '');
   const hhm = h => h ? String(h).slice(0, 5) : '';
   const nlin = (a, b) => b.length ? a+' de '+b : a;
   async function agendaCarregar(){
@@ -2872,7 +2877,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const nomeT = Object.fromEntries(AG.teles.map(t => [t.id, t.nome])), c = AG.clinicas.find(x => x.id === g.clinica_id) || {};
     const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const dh = o => o ? dBR(o.data)+(o.hora ? ' às '+hhm(o.hora) : '') : '';
-    const rot = l => l.acao === 'confirmar' ? (l.depois && l.depois.status === 'confirmado' ? 'Confirmado pelo paciente' : 'Confirmação desfeita') : l.acao === 'criar' ? 'Agendamento criado' : l.acao === 'alterar' ? 'Alterado de '+dh(l.antes)+' para '+dh(l.depois) : l.acao === 'conversa' ? 'Nova conversa incluída' : l.acao === 'retorno' ? 'Retorno marcado' : l.acao === 'acompanhante' ? 'Acompanhante adicionado' : l.acao === 'faltou' ? 'Não compareceu (automático, 1 hora após o horário)' : l.acao === 'resultado' ? (l.depois && l.depois.corrigido ? 'Status corrigido para '+(AG_ST[l.depois.rotulo] || l.depois.status)+(l.depois.rotulo === 'nao_fechou' ? ' — '+((l.depois.motivo || '')+(l.depois.obs ? ' ('+l.depois.obs+')' : '')) : '') : l.depois && l.depois.status === 'nao_fechou' ? 'Não fechou — '+((l.depois.motivo || '')+(l.depois.obs ? ' ('+l.depois.obs+')' : '')) : l.depois && l.depois.status === 'fechado' ? (l.depois.nuv ? 'Fechou o contrato com NUV' : 'Fechou o contrato') : l.depois && l.depois.status === 'nao_apto' ? 'Marcado como Não apto' : l.depois && l.depois.status === 'atendido' ? (l.antes && l.antes.status === 'atendido' ? 'Atendido' : l.antes && (l.antes.status === 'fechado' || l.antes.status === 'nao_fechou') ? 'Resultado desfeito (voltou a atendido)' : 'Paciente atendido') : 'Resultado desfeito') : 'Agendamento excluído';
+    const rot = l => l.acao === 'confirmar' ? (l.depois && l.depois.status === 'confirmado' ? 'Confirmado pelo paciente' : 'Confirmação desfeita') : l.acao === 'criar' ? 'Agendamento criado' : l.acao === 'alterar' ? 'Alterado de '+dh(l.antes)+' para '+dh(l.depois) : l.acao === 'conversa' ? 'Nova conversa incluída' : l.acao === 'retorno' ? 'Retorno marcado' : l.acao === 'acompanhante' ? 'Acompanhante adicionado' : l.acao === 'faltou' ? 'Não compareceu (automático, 1 hora após o horário)' : l.acao === 'resultado' ? (l.depois && l.depois.corrigido ? 'Status corrigido para '+(AG_ST[l.depois.rotulo] || l.depois.status)+(l.depois.rotulo === 'nao_fechou' ? ' — '+((l.depois.motivo || '')+(l.depois.obs ? ' ('+l.depois.obs+')' : '')) : '') : l.depois && l.depois.status === 'nao_fechou' ? 'Não fechou — '+((l.depois.motivo || '')+(l.depois.obs ? ' ('+l.depois.obs+')' : '')) : l.depois && l.depois.status === 'fechado' ? (l.depois.nuv ? 'Fechou o contrato com NUV' : 'Fechou o contrato')+(l.depois.fonte ? ' · fonte: '+fonteTxt(l.depois.fonte) : '') : l.depois && l.depois.status === 'nao_apto' ? 'Marcado como Não apto' : l.depois && l.depois.status === 'inativo' ? 'Marcado como Paciente inativo' : l.depois && l.depois.status === 'atendido' ? (l.antes && l.antes.status === 'atendido' ? 'Atendido' : l.antes && (l.antes.status === 'fechado' || l.antes.status === 'nao_fechou') ? 'Resultado desfeito (voltou a atendido)' : 'Paciente atendido') : 'Resultado desfeito') : 'Agendamento excluído';
     const m = document.createElement('div'); m.className = 'ag-modal'; m.setAttribute('role', 'dialog');
     m.innerHTML = '<div class="cx"><div class="line" style="justify-content:space-between"><b style="font-size:17px">'+esc(g.paciente)+esc(agTag(g))+'</b><button type="button" class="btn ghost" data-x>Fechar</button></div>'
       + '<p class="meta">'+esc(fmtTel(g.telefone))+' · '+esc(c.sigla || '')+' · '+dBR(g.data_agendamento)+(g.hora ? ' às '+hhm(g.hora) : '')+' · lançado por '+esc(nomeT[g.tele_id] || 'Tele')+' · '+agChipG(g)+'</p>'
@@ -3007,9 +3012,9 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     }
     if (o.conteudo.includes('lista')){
       const sel = L.filter(g => o.cats.some(k => (AG_CATS.find(c => c[0] === k) || [])[5](g)));
-      const cab = ['Clínica', 'Tele', 'Paciente', 'Telefone', 'Data', 'Hora', 'Status', 'Motivo'];
+      const cab = ['Clínica', 'Tele', 'Paciente', 'Telefone', 'Data', 'Hora', 'Status', 'Fonte da venda', 'Motivo'];
       const ord = (a, b) => cmp(a.data_agendamento+' '+(a.hora || ''), b.data_agendamento+' '+(b.hora || '')) || (a.id - b.id);
-      const linha = g => [sig[g.clinica_id] || '', nomeT[g.tele_id] || 'Tele', g.paciente || '', fmtTel(g.telefone), dBR(g.data_agendamento), hhm(g.hora), (AG_ST[agKey(g)] || '')+(agNuv(g) ? ' + NUV' : ''), g.status === 'nao_fechou' ? agMotivo(g) : ''];
+      const linha = g => [sig[g.clinica_id] || '', nomeT[g.tele_id] || 'Tele', g.paciente || '', fmtTel(g.telefone), dBR(g.data_agendamento), hhm(g.hora), (AG_ST[agKey(g)] || '')+(agNuv(g) ? ' + NUV' : ''), g.status === 'fechado' ? fonteTxt(g.fonte_venda) : '', g.status === 'nao_fechou' ? agMotivo(g) : ''];
       const grupos = {}; sel.forEach(g => { (grupos[o.sep === 'nada' ? 'Pacientes' : gDe(g)] = grupos[o.sep === 'nada' ? 'Pacientes' : gDe(g)] || []).push(g); });
       const ks = Object.keys(grupos).sort(cmp); if (!ks.length) ks.push('Pacientes');
       ks.forEach(k => { const rows = [cab].concat((grupos[k] || []).slice().sort(ord).map(linha)), ws = X.utils.aoa_to_sheet(rows); colW(ws, [8, 22, 30, 16, 11, 7, 16, 40]);
@@ -3021,25 +3026,37 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const agMotNC = () => (AG.motivos.find(x => x.nome === 'Paciente não compareceu') || {}).id;
   function agResultadoHtml(g){
     const des = '<button type="button" class="btn ghost" data-desfaz>Desfazer</button>';
-    if (g.status === 'nao_apto') return '<div class="ag-rs"><p class="meta"><b>Não apto.</b> Para mudar, desfaça o resultado.</p><div class="btns">'+des+'</div><div class="err" data-err role="alert"></div></div>';
-    if (g.status === 'fechado') return '<div class="ag-rs">'+(agNuv(g) ? '<p class="meta"><b>Fechado com NUV.</b></p>' : '')+'<div class="btns">'+(agNuv(g) ? '<button type="button" class="btn ghost" data-fechou>Tirar NUV (só fechou)</button>' : '<button type="button" class="btn ghost" data-fnuv>Também vendeu NUV</button>')+des+'</div><div class="err" data-err role="alert"></div></div>';
+    if (g.status === 'nao_apto' || g.status === 'inativo') return '<div class="ag-rs"><p class="meta"><b>'+(g.status === 'inativo' ? 'Paciente inativo' : 'Não apto')+'.</b> Para mudar, desfaça o resultado.</p><div class="btns">'+des+'</div><div class="err" data-err role="alert"></div></div>';
+    if (g.status === 'fechado') return '<div class="ag-rs">'+(agNuv(g) || g.fonte_venda ? '<p class="meta"><b>'+(agNuv(g) ? 'Fechado com NUV' : 'Fechado')+'.</b>'+(g.fonte_venda ? ' Fonte: '+esc(fonteTxt(g.fonte_venda))+'.' : '')+'</p>' : '')+'<div class="btns">'+(agNuv(g) ? '<button type="button" class="btn ghost" data-fechou>Tirar NUV (só fechou)</button>' : '<button type="button" class="btn ghost" data-fnuv>Também vendeu NUV</button>')+des+'</div><div class="err" data-err role="alert"></div></div>';
     if (g.status === 'nao_fechou') return '<div class="ag-rs"><div class="btns">'+des+'</div><div class="err" data-err role="alert"></div></div>';
     if (g.data_agendamento > hoje()) return '<div class="ag-rs"><p class="meta">O atendimento poderá ser marcado a partir de '+dBR(g.data_agendamento)+'.</p></div>';
     const nf = '<div class="form" data-nf hidden><label class="field">Motivo<select data-mot><option value="">Escolha...</option>'+AG.motivos.filter(x => x.nome !== 'Paciente não compareceu').map(x => '<option value="'+x.id+'" data-o="'+(x.exige_obs ? 1 : 0)+'">'+esc(x.nome)+'</option>').join('')+'</select></label>'
       + '<label class="field">Observação <small data-oh>(opcional)</small><textarea data-obs rows="2" maxlength="300"></textarea></label><button type="button" class="btn" data-salvar-nf>Salvar</button></div>';
-    if (g.status === 'atendido') return '<div class="ag-rs"><b>Atendido. E o contrato?</b><div class="btns"><button type="button" class="btn" data-fechou>Fechado</button><button type="button" class="btn" data-fnuv>Fechou com NUV</button><button type="button" class="btn ghost" data-nao>Não fechou</button><button type="button" class="btn ghost" data-na>Não apto</button>'+des.replace('Desfazer', 'Desfazer atendimento')+'</div>'+nf+'<div class="err" data-err role="alert"></div></div>';
-    return '<div class="ag-rs"><b>Atendimento</b>'+(g.status === 'faltou' ? '<p class="meta">Marcado automaticamente como Não compareceu, 1 hora depois do horário. Se o paciente chegou, marque aqui.</p>' : '')+'<div class="btns"><button type="button" class="btn" data-ate>Atendido</button><button type="button" class="btn ghost" data-na>Não apto</button>'+(g.status === 'faltou' ? '' : '<button type="button" class="btn ghost" data-nc>Não compareceu</button>')+'</div><div class="err" data-err role="alert"></div></div>';
+    if (g.status === 'atendido') return '<div class="ag-rs"><b>Atendido. E o contrato?</b><div class="btns"><button type="button" class="btn" data-fechou>Fechado</button><button type="button" class="btn" data-fnuv>Fechou com NUV</button><button type="button" class="btn ghost" data-nao>Não fechou</button><button type="button" class="btn ghost" data-na>Não apto</button><button type="button" class="btn ghost" data-in>Paciente inativo</button>'+des.replace('Desfazer', 'Desfazer atendimento')+'</div>'+nf+'<div class="err" data-err role="alert"></div></div>';
+    return '<div class="ag-rs"><b>Atendimento</b>'+(g.status === 'faltou' ? '<p class="meta">Marcado automaticamente como Não compareceu, 1 hora depois do horário. Se o paciente chegou, marque aqui.</p>' : '')+'<div class="btns"><button type="button" class="btn" data-ate>Atendido</button><button type="button" class="btn ghost" data-na>Não apto</button><button type="button" class="btn ghost" data-in>Paciente inativo</button>'+(g.status === 'faltou' ? '' : '<button type="button" class="btn ghost" data-nc>Não compareceu</button>')+'</div><div class="err" data-err role="alert"></div></div>';
+  }
+  // Fonte da venda: obrigatória ao fechar (Lead, Indicação, Repique)
+  function agPedeFonte(m, ok){
+    let bx = m.querySelector('[data-fonte-box]');
+    if (!bx){ bx = document.createElement('div'); bx.className = 'form'; bx.setAttribute('data-fonte-box', ''); const e = m.querySelector('[data-err]'); e.parentNode.insertBefore(bx, e); }
+    bx.innerHTML = '<b>Qual a fonte da venda?</b><div class="btns">'+FONTES_V.map(x => '<button type="button" class="btn" data-fonte="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+    bx.querySelectorAll('[data-fonte]').forEach(b => b.addEventListener('click', () => ok(b.dataset.fonte)));
+    bx.scrollIntoView({ block: 'nearest' });
   }
   function agResultadoLiga(m, g){
     const erro = t => { const e = m.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
-    const envia = async (res, mot, obs) => {
+    const envia = async (res, mot, obs, fonte) => {
+      if ((res === 'fechado' || res === 'fechado_nuv') && !fonte){
+        if (g.status === 'fechado' && g.fonte_venda) fonte = g.fonte_venda;
+        else return agPedeFonte(m, f => envia(res, null, null, f));
+      }
       erro(''); m.querySelectorAll('button').forEach(b => b.disabled = true);
-      const r = await sb.rpc('definir_resultado', { p_id: g.id, p_resultado: res, p_motivo: mot || null, p_obs: obs || null });
+      const r = await sb.rpc('definir_resultado', { p_id: g.id, p_resultado: res, p_motivo: mot || null, p_obs: obs || null, p_fonte: fonte || null });
       if (r.error){ m.querySelectorAll('button').forEach(b => b.disabled = false); return erro(msgErro(r.error)); }
       m.remove(); agendaDados();
     };
     const on = (q, fn) => { const e = m.querySelector(q); if (e) e.addEventListener('click', fn); };
-    on('[data-ate]', () => envia('atendido')); on('[data-na]', () => envia('nao_apto')); on('[data-fechou]', () => envia('fechado')); on('[data-fnuv]', () => envia('fechado_nuv')); on('[data-desfaz]', () => envia('desfazer'));
+    on('[data-ate]', () => envia('atendido')); on('[data-na]', () => envia('nao_apto')); on('[data-in]', () => envia('inativo')); on('[data-fechou]', () => envia('fechado')); on('[data-fnuv]', () => envia('fechado_nuv')); on('[data-desfaz]', () => envia('desfazer'));
     on('[data-nc]', () => { const id = agMotNC(); if (!id) return erro('Motivo "Paciente não compareceu" não encontrado.'); envia('nao_fechou', id); });
     on('[data-nao]', () => { const bx = m.querySelector('[data-nf]'); bx.hidden = !bx.hidden; });
     const sel = m.querySelector('[data-mot]'); if (sel) sel.addEventListener('change', () => { const o = sel.selectedOptions[0]; const h = m.querySelector('[data-oh]'); if (h) h.textContent = o && o.dataset.o === '1' ? '(obrigatória)' : '(opcional)'; });
