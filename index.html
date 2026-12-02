@@ -688,6 +688,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.46.1', '2026-12-02', 'Agenda das teles: com filtros na lista (status, tele, clínica, motivo, busca ou item da legenda), o Exportar Excel leva exatamente o que está filtrado na tela, com o total igual ao da tela. Dá para escolher Tudo do período. A lista de nomes traz o telefone de cada paciente.'],
     ['1.46.0', '2026-12-01', 'Agenda das teles: novo resultado Paciente inativo (o paciente já era cliente inativo da clínica; não entra nas visitas nem nas taxas). E, ao marcar Fechado ou Fechou com NUV, a tele escolhe a fonte da venda: Lead, Indicação ou Repique. A fonte aparece no agendamento, no histórico e no Excel, e os totais mostram as vendas por fonte.'],
     ['1.45.0', '2026-12-01', 'Projeção de vendas: 25 e 26/12 não contam como dia útil e 24 e 31/12 contam como meio dia (só até 13h). App das teles: o card Dias úteis deu lugar a Agendamentos, com o total do mês e o de hoje.'],
     ['1.44.1', '2026-11-24', 'Agenda das teles: a lista do filtro de Status ficou compacta, com a caixinha pequena ao lado de cada status, e mostra sempre o total filtrado (ex.: Total 12).'],
@@ -2833,6 +2834,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     let lst = base.filter(g => (!AG.gcl || String(g.clinica_id) === AG.gcl) && (!AG.gtl || String(g.tele_id) === AG.gtl) && (!AG.gst.length || AG.gst.includes(agKey(g))) && (!AG.gmo || (AG.gmo === 'nc' ? agNC(g) : String(g.motivo_id) === AG.gmo && !agNC(g))) && (!q || String(g.paciente || '').toLowerCase().includes(q) || (qd && soDigitos(g.telefone).includes(qd)) || String(nomeT[g.tele_id] || '').toLowerCase().includes(q)));
     const o = AG.ord || { k: 'data', d: -1 }, f = agOrdV[o.k] || agOrdV.data;
     lst = lst.slice().sort((a, b) => o.d * String(f(a)).localeCompare(String(f(b)), 'pt-BR', { numeric: true, sensitivity: 'base' }) || (b.id - a.id));
+    AG.gridLst = lst; AG.gridFiltro = !!(ct || AG.st || q || AG.gcl || AG.gmo || AG.gtl || AG.gst.length);
     const th = (k, t) => '<th data-o="'+k+'"'+(o.k === k ? ' aria-sort="'+(o.d > 0 ? 'ascending' : 'descending')+'"' : '')+' title="Ordenar por '+t.toLowerCase()+'">'+t+(o.k === k ? (o.d > 0 ? ' ▲' : ' ▼') : '')+'</th>';
     const motOpts = '<option value="">Todos</option><option value="nc"'+(AG.gmo === 'nc' ? ' selected' : '')+'>Paciente não compareceu</option>'+AG.motivos.filter(x => x.nome !== 'Paciente não compareceu').map(x => '<option value="'+x.id+'"'+(String(x.id) === AG.gmo ? ' selected' : '')+'>'+esc(x.nome)+'</option>').join('');
     const optT = AG.teles.map(t => '<option value="'+t.id+'"'+(String(t.id) === AG.gtl ? ' selected' : '')+'>'+esc(t.nome)+'</option>').join(''), optS = Object.keys(AG_ST).filter(k => k !== 'faltou').map(k => '<label class="chk"><input type="checkbox" data-gst="'+k+'"'+(AG.gst.includes(k) ? ' checked' : '')+'><span>'+AG_ST[k]+'</span></label>').join('');
@@ -2973,6 +2975,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const tele = AG.tele ? ((AG.teles.find(t => String(t.id) === String(AG.tele)) || {}).nome || '') : 'todas as teles', clin = AG.clin ? ((AG.clinicas.find(c => String(c.id) === String(AG.clin)) || {}).sigla || '') : 'todas as clínicas';
     m.innerHTML = '<div class="cx"><div class="line" style="justify-content:space-between"><b style="font-size:17px">Exportar para Excel</b><button type="button" class="btn ghost" data-x>Fechar</button></div>'
       + '<p class="meta">Período: <b>'+dBR(AG.ini)+' a '+dBR(AG.fim)+'</b> · '+esc(tele)+' · '+esc(clin)+'. Para mudar, ajuste as datas e os filtros no topo da tela.</p>'
+      + (AG.gridFiltro ? '<div class="field">O que exportar<div class="mp-opts">'+rd('tela', '1', 'Só o que está filtrado na tela ('+(AG.gridLst || []).length+' agendamento'+((AG.gridLst || []).length === 1 ? '' : 's')+')', true)+rd('tela', '0', 'Tudo do período ('+(AG.todos || []).length+')', false)+'</div></div>' : '')
       + '<div class="field">Separar por<div class="mp-opts">'+rd('sep', 'clin', 'Clínica', o.sep === 'clin')+rd('sep', 'tele', 'Tele', o.sep === 'tele')+rd('sep', 'nada', 'Não separar', o.sep === 'nada')+'</div></div>'
       + '<div class="field">Resumo agrupado por<div class="mp-opts">'+rd('gr', 'dia', 'Dia', o.gr === 'dia')+rd('gr', 'sem', 'Semana', o.gr === 'sem')+rd('gr', 'mes', 'Mês', o.gr === 'mes')+'</div></div>'
       + '<div class="field">O que vai na planilha<div class="mp-opts">'+ck('cont', 'resumo', 'Resumo com os totais', o.conteudo.includes('resumo'))+ck('cont', 'lista', 'Lista de nomes', o.conteudo.includes('lista'))+'</div></div>'
@@ -2982,16 +2985,17 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     document.body.appendChild(m);
     $('#x-baixar', m).addEventListener('click', async e => {
       const v = n => (m.querySelector('input[name="x-'+n+'"]:checked') || {}).value, vs = n => Array.from(m.querySelectorAll('input[name="x-'+n+'"]:checked')).map(i => i.value);
+      o.soTela = AG.gridFiltro && v('tela') !== '0';
       o.sep = v('sep') || 'clin'; o.gr = v('gr') || 'dia'; o.conteudo = vs('cont'); o.cats = vs('cat');
       const er = $('#x-err', m); er.textContent = '';
       if (!o.conteudo.length) return er.textContent = 'Marque o resumo, a lista de nomes ou os dois.';
-      if (o.conteudo.includes('lista') && !o.cats.length) return er.textContent = 'Escolha de quem listar os nomes.';
+      if (o.conteudo.includes('lista') && !o.cats.length && !o.soTela) return er.textContent = 'Escolha de quem listar os nomes.';
       const b = e.currentTarget; b.disabled = true; b.textContent = 'Gerando...';
       try { await agXlsLib(); agXlsGerar(o); m.remove(); toast('Planilha baixada.'); } catch (x) { er.textContent = x.message || 'Não consegui gerar a planilha.'; b.disabled = false; b.textContent = 'Baixar planilha'; }
     });
   }
   function agXlsGerar(o){
-    const X = window.XLSX, L = AG.todos || [], nomeT = Object.fromEntries(AG.teles.map(t => [t.id, t.nome])), sig = Object.fromEntries(AG.clinicas.map(c => [c.id, c.sigla])), nomeC = Object.fromEntries(AG.clinicas.map(c => [c.id, c.sigla+' · '+c.nome]));
+    const X = window.XLSX, L = (o.soTela ? AG.gridLst : AG.todos) || [], nomeT = Object.fromEntries(AG.teles.map(t => [t.id, t.nome])), sig = Object.fromEntries(AG.clinicas.map(c => [c.id, c.sigla])), nomeC = Object.fromEntries(AG.clinicas.map(c => [c.id, c.sigla+' · '+c.nome]));
     const gDe = g => o.sep === 'clin' ? (nomeC[g.clinica_id] || 'Sem clínica') : o.sep === 'tele' ? (nomeT[g.tele_id] || 'Tele') : 'Todos';
     const perChave = g => { const d = g.data_agendamento; if (o.gr === 'mes') return d.slice(0, 7); if (o.gr === 'dia') return d; const dt = new Date(d+'T12:00:00'); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7)); return dt.toLocaleDateString('sv-SE'); };
     const perTxt = k => { if (o.gr === 'mes') return k.slice(5)+'/'+k.slice(0, 4); if (o.gr === 'dia') return dBR(k); const f = new Date(k+'T12:00:00'); f.setDate(f.getDate() + 6); return dBR(k)+' a '+dBR(f.toLocaleDateString('sv-SE')); };
@@ -3011,13 +3015,13 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       X.utils.book_append_sheet(wb, ws, aba('Resumo'));
     }
     if (o.conteudo.includes('lista')){
-      const sel = L.filter(g => o.cats.some(k => (AG_CATS.find(c => c[0] === k) || [])[5](g)));
+      const sel = o.soTela ? L : L.filter(g => o.cats.some(k => (AG_CATS.find(c => c[0] === k) || [])[5](g)));
       const cab = ['Clínica', 'Tele', 'Paciente', 'Telefone', 'Data', 'Hora', 'Status', 'Fonte da venda', 'Motivo'];
       const ord = (a, b) => cmp(a.data_agendamento+' '+(a.hora || ''), b.data_agendamento+' '+(b.hora || '')) || (a.id - b.id);
-      const linha = g => [sig[g.clinica_id] || '', nomeT[g.tele_id] || 'Tele', g.paciente || '', fmtTel(g.telefone), dBR(g.data_agendamento), hhm(g.hora), (AG_ST[agKey(g)] || '')+(agNuv(g) ? ' + NUV' : ''), g.status === 'fechado' ? fonteTxt(g.fonte_venda) : '', g.status === 'nao_fechou' ? agMotivo(g) : ''];
+      const linha = g => [sig[g.clinica_id] || '', nomeT[g.tele_id] || 'Tele', g.paciente || '', fmtTel(g.telefone) || String(g.telefone || ''), dBR(g.data_agendamento), hhm(g.hora), (AG_ST[agKey(g)] || '')+(agNuv(g) ? ' + NUV' : ''), g.status === 'fechado' ? fonteTxt(g.fonte_venda) : '', g.status === 'nao_fechou' ? agMotivo(g) : ''];
       const grupos = {}; sel.forEach(g => { (grupos[o.sep === 'nada' ? 'Pacientes' : gDe(g)] = grupos[o.sep === 'nada' ? 'Pacientes' : gDe(g)] || []).push(g); });
       const ks = Object.keys(grupos).sort(cmp); if (!ks.length) ks.push('Pacientes');
-      ks.forEach(k => { const rows = [cab].concat((grupos[k] || []).slice().sort(ord).map(linha)), ws = X.utils.aoa_to_sheet(rows); colW(ws, [8, 22, 30, 16, 11, 7, 16, 40]);
+      ks.forEach(k => { const rows = [cab].concat((grupos[k] || []).slice().sort(ord).map(linha)), ws = X.utils.aoa_to_sheet(rows); colW(ws, [8, 22, 30, 17, 11, 7, 18, 14, 40]);
         ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rows.length - 1, 1), c: cab.length - 1 } }) };
         X.utils.book_append_sheet(wb, ws, aba(o.sep === 'clin' ? (k.split(' · ')[0] || k) : k)); });
     }
