@@ -688,6 +688,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.46.2', '2026-12-03', 'Agenda das teles: ao filtrar a lista por uma tele (ou outro filtro) sem nenhum agendamento, os filtros continuam na tela e o botão Limpar volta a funcionar.'],
     ['1.46.1', '2026-12-02', 'Agenda das teles: com filtros na lista (status, tele, clínica, motivo, busca ou item da legenda), o Exportar Excel leva exatamente o que está filtrado na tela, com o total igual ao da tela. Dá para escolher Tudo do período. A lista de nomes traz o telefone de cada paciente.'],
     ['1.46.0', '2026-12-01', 'Agenda das teles: novo resultado Paciente inativo (o paciente já era cliente inativo da clínica; não entra nas visitas nem nas taxas). E, ao marcar Fechado ou Fechou com NUV, a tele escolhe a fonte da venda: Lead, Indicação ou Repique. A fonte aparece no agendamento, no histórico e no Excel, e os totais mostram as vendas por fonte.'],
     ['1.45.0', '2026-12-01', 'Projeção de vendas: 25 e 26/12 não contam como dia útil e 24 e 31/12 contam como meio dia (só até 13h). App das teles: o card Dias úteis deu lugar a Agendamentos, com o total do mês e o de hoje.'],
@@ -2847,8 +2848,9 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const foco = document.activeElement && document.activeElement.id === 'ag-gq';
     alvo.innerHTML = '<div class="card ag-sm"><h2>'+(ct ? esc(ct[1])+' no período' : 'Agendamentos do período')+' <span class="chip" style="vertical-align:middle">'+lst.length+(lst.length !== base.length ? ' de '+base.length : '')+'</span> <button type="button" class="btn ghost sm" id="ag-xls" style="vertical-align:middle;margin-left:6px" title="Baixar planilha de Excel com os totais e os nomes">⬇ Exportar Excel</button></h2>'
       + agLegenda()
-      + (lst.length ? '<div class="ag-gt"><table class="ag-g"><thead><tr>'+th('paciente', 'Paciente')+th('clinica', 'Clínica')+th('tel', 'Telefone')+th('data', 'Data e hora')+th('tele', 'Tele')+th('status', 'Status')+th('motivo', 'Motivo')+'<th style="cursor:default"></th></tr>'+filt+'</thead><tbody>'
+      + (lst.length || AG.gq || AG.gcl || AG.gmo || AG.gtl || AG.gst.length ? '<div class="ag-gt"><table class="ag-g"><thead><tr>'+th('paciente', 'Paciente')+th('clinica', 'Clínica')+th('tel', 'Telefone')+th('data', 'Data e hora')+th('tele', 'Tele')+th('status', 'Status')+th('motivo', 'Motivo')+'<th style="cursor:default"></th></tr>'+filt+'</thead><tbody>'
         + lst.slice(0, 500).map(g => '<tr><td><b>'+esc(g.paciente)+'</b>'+(agTag(g) ? ' <small>'+esc(agTag(g))+'</small>' : '')+'</td><td>'+esc(sig[g.clinica_id] || '')+'</td><td>'+esc(fmtTel(g.telefone))+'</td><td>'+dBR(g.data_agendamento)+(g.hora ? ' '+hhm(g.hora) : '')+'</td><td>'+esc(nomeT[g.tele_id] || 'Tele')+'</td><td>'+agChipG(g)+'</td><td class="mot">'+(g.status === 'nao_fechou' && !agNC(g) ? esc(agMotivo(g)) : '')+'</td><td><button type="button" class="btn ghost" data-g="'+g.id+'">Abrir</button></td></tr>').join('')
+        + (lst.length ? '' : '<tr><td colspan="8" class="empty" style="text-align:center">Nenhum agendamento neste filtro. <button type="button" class="btn ghost sm" id="ag-glimpa2">Limpar filtros</button></td></tr>')
         + '</tbody></table></div>'
         : '<div class="empty">Nenhum agendamento neste filtro.'+(AG.gq || AG.gcl || AG.gmo || AG.gtl || AG.gst.length ? ' <button type="button" class="btn ghost sm" id="ag-glimpa2">Limpar filtros do grid</button>' : '')+'</div>')
       + '</div>';
@@ -2856,10 +2858,8 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     $$('#ag-lista [data-g]').forEach(b => b.addEventListener('click', () => agendaDetalhe(Number(b.dataset.g))));
     $$('#ag-lista th[data-o]').forEach(h => h.addEventListener('click', () => { const k = h.dataset.o; AG.ord = { k, d: AG.ord && AG.ord.k === k ? -AG.ord.d : 1 }; agendaLista(); }));
     const gq = $('#ag-gq'); if (gq){ gq.addEventListener('input', () => { AG.gq = gq.value; agendaLista(); const n = $('#ag-gq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); if (foco) gq.focus(); }
-    $('#ag-gcl').addEventListener('change', e => { AG.gcl = e.target.value; agendaLista(); });
-    $('#ag-gmo').addEventListener('change', e => { AG.gmo = e.target.value; agendaLista(); });
-    $('#ag-gtl').addEventListener('change', e => { AG.gtl = e.target.value; agendaLista(); });
-    { const bt = $('#ag-gst'), pp = bt.nextElementSibling;
+    [['ag-gcl', 'gcl'], ['ag-gmo', 'gmo'], ['ag-gtl', 'gtl']].forEach(([id, k]) => { const el = $('#'+id); if (el) el.addEventListener('change', e => { AG[k] = e.target.value; agendaLista(); }); });
+    if ($('#ag-gst')){ const bt = $('#ag-gst'), pp = bt.nextElementSibling;
       const abre = v => { pp.hidden = !v; bt.setAttribute('aria-expanded', String(v)); };
       bt.addEventListener('click', e => { e.stopPropagation(); abre(pp.hidden); });
       pp.addEventListener('click', e => e.stopPropagation());
