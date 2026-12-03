@@ -688,6 +688,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.47.0', '2026-12-03', 'Agenda das teles: novo totalizador Vendas Tele BH, com as vendas fechadas só pelas teles de BH no período e filtros escolhidos, e a porcentagem sobre o total de vendas.'],
     ['1.46.2', '2026-12-03', 'Agenda das teles: ao filtrar a lista por uma tele (ou outro filtro) sem nenhum agendamento, os filtros continuam na tela e o botão Limpar volta a funcionar.'],
     ['1.46.1', '2026-12-02', 'Agenda das teles: com filtros na lista (status, tele, clínica, motivo, busca ou item da legenda), o Exportar Excel leva exatamente o que está filtrado na tela, com o total igual ao da tela. Dá para escolher Tudo do período. A lista de nomes traz o telefone de cada paciente.'],
     ['1.46.0', '2026-12-01', 'Agenda das teles: novo resultado Paciente inativo (o paciente já era cliente inativo da clínica; não entra nas visitas nem nas taxas). E, ao marcar Fechado ou Fechou com NUV, a tele escolhe a fonte da venda: Lead, Indicação ou Repique. A fonte aparece no agendamento, no histórico e no Excel, e os totais mostram as vendas por fonte.'],
@@ -2700,6 +2701,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       + tile('Visitas', vis, pct(vis, nAg)+' dos agendamentos')
       + tile('Vendas', ven, pct(ven, vis)+' das visitas')
       + tile('Vendas com NUV', tt.nuv, pct(tt.nuv, ven)+' das vendas')
+      + (() => { const bh = new Set(AG.teles.filter(t => t.cargo === 'Tele BH' || (t.cargos_extra || []).includes('Tele BH')).map(t => t.id)), vbh = r.data.filter(g => g.status === 'fechado' && bh.has(g.tele_id)).length; return tile('Vendas Tele BH', vbh, pct(vbh, ven)+' das vendas'); })()
       + pjh()
       + tile('Agendamento → venda', pct(ven, nAg), 'vendas ÷ agendamentos')
       + '</div><p class="sub ag-nota">Visitas = pacientes atendidos (vieram à clínica); vendas = agendamentos fechados. Contam os agendamentos do período e dos filtros. Projeção = vendas do mês ÷ dias úteis já trabalhados × dias úteis do mês (seg–sáb, sem feriados nacionais). Muda só com a tele e a clínica escolhidas, nunca com as datas.</p></div>'; agMin('t', !!AG.minT); agProjCarregar();
