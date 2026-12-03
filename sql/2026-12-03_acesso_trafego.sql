@@ -1,0 +1,4 @@
+-- 2026-12-03: migration acesso_trafego_leitura + Edge Function 'trafego' (verify_jwt off, checa chave)
+-- public.trafego_resultados(p_chave, p_de, p_ate, p_telefone, p_clinica): só service_role executa; compara sha256 da chave com parametros.trafego_chave_sha256.
+-- Trocar a chave: update parametros set valor = encode(sha256(convert_to('NOVA','UTF8')),'hex') where chave = 'trafego_chave_sha256';
+-- Cortar o acesso: delete from parametros where chave = 'trafego_chave_sha256';
