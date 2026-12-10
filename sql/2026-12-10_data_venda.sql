@@ -1,0 +1,4 @@
+-- 2026-12-10: migrations agendamento_data_venda e trafego_data_venda
+-- agendamentos.data_venda (backfill = data_agendamento nos fechados); gatilho limpa fora de 'fechado' e preenche se faltar.
+-- definir_resultado(..., p_data_venda date): padrão hoje; entre a visita e hoje; permite Fechou depois a partir de 'nao_fechou'.
+-- trafego_resultados: coluna data_venda e inclui vendas do período de visitas anteriores.

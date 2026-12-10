@@ -689,6 +689,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.49.0', '2026-12-10', 'Agenda das teles: a venda tem data própria. Quando o paciente visita, não fecha e volta dias depois, a visita fica no dia em que ele esteve e a venda entra no dia em que foi lançada (Fechou depois, escolhendo a data, que vem com hoje). Vendas, fontes, NUV, Tele BH, projeção e o Excel contam pela data da venda; visitas e agendamentos, pela data da visita.'],
     ['1.48.0', '2026-12-10', 'Agenda das teles: novos quadros Vendas de lead, Vendas de indicação e Vendas de repique, com a porcentagem sobre as vendas. Clicar num deles lista essas vendas embaixo, prontas para exportar. A lista ganhou o filtro Fonte da venda.'],
     ['1.47.1', '2026-12-03', 'Agenda das teles: clicar no quadro Vendas Tele BH lista essas vendas embaixo, já filtradas e prontas para exportar no Excel. O filtro de Tele da lista ganhou a opção Todas as teles de BH.'],
     ['1.47.0', '2026-12-03', 'Agenda das teles: novo totalizador Vendas Tele BH, com as vendas fechadas só pelas teles de BH no período e filtros escolhidos, e a porcentagem sobre o total de vendas.'],
@@ -2580,12 +2581,12 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const AG = { ini: mesIni(), fim: hoje(), dia: hoje(), vis: 'dia', tk: 0, tele: '', clin: '', st: '', cat: '', gq: '', gcl: '', gmo: '', gtl: '', gfo: '', gst: [], ord: { k: 'data', d: -1 }, agrup: 'clin', teles: [], clinicas: [], motivos: [], todos: [] };
   const AG_ST = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', fechado: 'Fechado', nao_fechou: 'Não fechou', nao_compareceu: 'Não compareceu', nao_apto: 'Não apto', inativo: 'Paciente inativo', faltou: 'Não compareceu' };
   const agTag = g => g.tipo === 'retorno' ? ' ↩ retorno' : g.tipo === 'acompanhante' ? ' + acompanhante' : '';
-  const agVis = g => g.tipo !== 'retorno' && (g.status === 'atendido' || g.status === 'fechado' || (g.status === 'nao_fechou' && !agNC(g)));   /* retorno conta venda, não visita */
+  const agVis = g => !g._fora && g.tipo !== 'retorno' && (g.status === 'atendido' || g.status === 'fechado' || (g.status === 'nao_fechou' && !agNC(g)));   /* retorno conta venda, não visita */
   const agNC = g => g.status === 'nao_fechou' && (AG.motivos.find(x => x.id === g.motivo_id) || {}).nome === 'Paciente não compareceu';
   const agKey = g => g.status === 'faltou' || agNC(g) ? 'nao_compareceu' : g.status;
   const agStCls = st => st === 'confirmado' ? 'ok' : st === 'atendido' ? 'at' : st === 'fechado' ? 'fe' : st === 'nao_fechou' ? 'nf' : st === 'nao_compareceu' || st === 'faltou' ? 'nc' : st === 'nao_apto' ? 'na' : st === 'inativo' ? 'in' : '';
   const agIco = st => st === 'confirmado' ? '✓ ' : st === 'atendido' ? '● ' : st === 'fechado' ? '★ ' : st === 'nao_fechou' ? '✕ ' : st === 'nao_compareceu' || st === 'faltou' ? '⊘ ' : st === 'nao_apto' ? '⊗ ' : st === 'inativo' ? '◐ ' : '';
-  const agConf = g => !!g.confirmado_em || g.status === 'confirmado' || g.status === 'atendido' || g.status === 'fechado' || (g.status === 'nao_fechou' && !agNC(g));
+  const agConf = g => !g._fora && (!!g.confirmado_em || g.status === 'confirmado' || g.status === 'atendido' || g.status === 'fechado' || (g.status === 'nao_fechou' && !agNC(g)));
   /* projeção de vendas: sempre do mês atual, só muda com tele e clínica (nunca com o período) */
   const agProjKey = () => (AG.tele || '')+'|'+(AG.clin || '')+'|'+hoje().slice(0, 7);
   function agProjTile(P){
@@ -2594,7 +2595,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   async function agProjCarregar(){
     const key = agProjKey(); if (AG.proj && AG.proj.key === key) return;
     const hj = hoje(), mi = hj.slice(0, 8)+'01', mf = new Date(Number(hj.slice(0, 4)), Number(hj.slice(5, 7)), 0, 12).toISOString().slice(0, 10);
-    let q = sb.from('agendamentos').select('id', { count: 'exact', head: true }).is('excluido_em', null).eq('status', 'fechado').gte('data_agendamento', mi).lte('data_agendamento', mf);
+    let q = sb.from('agendamentos').select('id', { count: 'exact', head: true }).is('excluido_em', null).eq('status', 'fechado').gte('data_venda', mi).lte('data_venda', mf);
     if (AG.tele) q = q.eq('tele_id', Number(AG.tele)); if (AG.clin) q = q.eq('clinica_id', Number(AG.clin));
     const r = await q; if (key !== agProjKey() || !$('#ag-proj')) return;
     if (r.error){ $('#ag-proj').querySelector('b').textContent = '—'; return; }
@@ -2602,12 +2603,12 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     AG.proj = { key, ven, dec: pj.dec, tot: pj.tot, proj: pj.proj == null ? 0 : pj.proj };
     $('#ag-proj').outerHTML = agProjTile(AG.proj);
   }
-  const agTotais = l => ({ n: l.length, conf: l.filter(agConf).length, aten: l.filter(agVis).length, fech: l.filter(g => g.status === 'fechado').length, nuv: l.filter(agNuv).length, fontes: FONTES_V.map(x => [x[1], l.filter(g => g.status === 'fechado' && g.fonte_venda === x[0]).length]) });
+  const agTotais = l => ({ n: l.filter(g => !g._fora).length, conf: l.filter(agConf).length, aten: l.filter(agVis).length, fech: l.filter(agVenda).length, nuv: l.filter(agNuv).length, fontes: FONTES_V.map(x => [x[1], l.filter(g => agVenda(g) && g.fonte_venda === x[0]).length]) });
   const agTxtTot = t => t.n+' agendamento'+(t.n === 1 ? '' : 's')+', '+t.conf+' confirmado'+(t.conf === 1 ? '' : 's')+', '+t.aten+' atendido'+(t.aten === 1 ? '' : 's')+', '+t.fech+' fechamento'+(t.fech === 1 ? '' : 's')+(t.nuv ? ' ('+t.nuv+' com NUV)' : '')+(t.fontes && t.fontes.some(x => x[1]) ? ' · '+t.fontes.filter(x => x[1]).map(x => x[0]+' '+x[1]).join(', ') : '');
-  const AG_CATS = [['todos', 'Agendamentos', 'ag0', '', 'Todos os agendamentos do período', g => true],
+  const AG_CATS = [['todos', 'Agendamentos', 'ag0', '', 'Todos os agendamentos do período', g => !g._fora],
     ['conf', 'Confirmaram', 'ok', '✓ ', 'Confirmaram a visita (inclui quem já tem resultado)', g => agConf(g)],
     ['aten', 'Atendidos', 'at', '● ', 'Vieram à clínica (atendidos, fechados e não fechados). Retorno não conta como nova visita', agVis],
-    ['fech', 'Fecharam', 'fe', '★ ', 'Dos atendidos, fecharam a venda (com ou sem NUV)', g => g.status === 'fechado'],
+    ['fech', 'Fecharam', 'fe', '★ ', 'Vendas com data no período (inclui quem visitou antes e fechou depois)', agVenda],
     ['nuv', 'Com NUV', 'fe', '◆ ', 'Dos fechamentos, os que também venderam o parceiro NUV', g => agNuv(g)],
     ['nfech', 'Não fecharam', 'nf', '✕ ', 'Dos atendidos, não fecharam (com motivo)', g => g.status === 'nao_fechou' && !agNC(g) && g.tipo !== 'retorno'],
     ['nc', 'Não compareceram', 'nc', '⊘ ', 'Agendados que não vieram à clínica (inclui o automático, 1 hora depois do horário)', g => agNC(g) || g.status === 'faltou'],
@@ -2626,10 +2627,12 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     return '<div class="ag-cl">'+cs.map(c => '<span style="--c:'+esc(c.cor || '#5b9bff')+'"><b>'+esc(c.sigla)+'</b> <em>'+esc(agTxtTot(agTotais(its.filter(g => g.clinica_id === c.id))))+'</em></span>').join('')+'</div>';
   }
   const agChip = st => '<span class="ag-st '+agStCls(st)+'">'+(AG_ST[st] || 'Agendado')+'</span>';
-  const agNuv = g => g.status === 'fechado' && !!g.nuv;
+  const agDV = g => g.data_venda || g.data_agendamento;   /* data da venda (pode ser dias depois da visita) */
+  const agVenda = g => g.status === 'fechado' && agDV(g) >= AG.ini && agDV(g) <= AG.fim;   /* venda que conta no período */
+  const agNuv = g => agVenda(g) && !!g.nuv;
   const FONTES_V = [['lead', 'Lead'], ['indicacao', 'Indicação'], ['repique', 'Repique']];
   const fonteTxt = f => (FONTES_V.find(x => x[0] === f) || [, ''])[1];
-  const agChipG = g => agChip(agKey(g))+(agNuv(g) ? ' <span class="ag-st fe">+ NUV</span>' : '')+(g.status === 'fechado' && g.fonte_venda ? ' <span class="ag-st">'+esc(fonteTxt(g.fonte_venda))+'</span>' : '');
+  const agChipG = g => agChip(agKey(g))+(g.status === 'fechado' && g.nuv ? ' <span class="ag-st fe">+ NUV</span>' : '')+(g.status === 'fechado' && agDV(g) !== g.data_agendamento ? ' <span class="ag-st fe">venda '+dBR(agDV(g)).slice(0, 5)+'</span>' : '')+(g.status === 'fechado' && g.fonte_venda ? ' <span class="ag-st">'+esc(fonteTxt(g.fonte_venda))+'</span>' : '');
   const hhm = h => h ? String(h).slice(0, 5) : '';
   const agBH = () => new Set(AG.teles.filter(t => t.cargo === 'Tele BH' || (t.cargos_extra || []).includes('Tele BH')).map(t => t.id));
   const agTeleOk = g => !AG.gtl || (AG.gtl === 'bh' ? agBH().has(g.tele_id) : String(g.tele_id) === AG.gtl);
@@ -2692,22 +2695,26 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     let q = sb.from('agendamentos').select('*').is('excluido_em', null).gte('data_agendamento', AG.ini).lte('data_agendamento', AG.fim).order('data_agendamento').order('hora').limit(2000);
     if (AG.tele) q = q.eq('tele_id', Number(AG.tele));
     if (AG.clin) q = q.eq('clinica_id', Number(AG.clin));
-    const r = await q;
+    let qf = sb.from('agendamentos').select('*').is('excluido_em', null).eq('status', 'fechado').gte('data_venda', AG.ini).lte('data_venda', AG.fim).or('data_agendamento.lt.'+AG.ini+',data_agendamento.gt.'+AG.fim).limit(2000);
+    if (AG.tele) qf = qf.eq('tele_id', Number(AG.tele));
+    if (AG.clin) qf = qf.eq('clinica_id', Number(AG.clin));
+    const [r, rf] = await Promise.all([q, qf]);
     if (!$('#ag-tot')) return;
-    const er = r.error;
+    const er = r.error || rf.error;
+    if (!er) r.data = r.data.concat((rf.data || []).map(g => Object.assign(g, { _fora: true })));
     if (er){ $('#ag-tot').innerHTML = '<div class="card"><div class="err">'+esc(msgErro(er))+'</div></div>'; return; }
-    AG.todos = r.data; AG.itens = AG.st ? r.data.filter(g => agKey(g) === AG.st) : r.data;
+    AG.todos = r.data; AG.itens = AG.st ? r.data.filter(g => agKey(g) === AG.st && (AG.st !== 'fechado' || agVenda(g))) : r.data;
     const tt = agTotais(r.data), nAg = tt.n, vis = tt.aten, ven = tt.fech;
     const pct = (a, b) => b > 0 ? Math.round(a / b * 100)+'%' : '—';
     const pjh = () => { const P = AG.proj; if (!P || P.key !== agProjKey()) return '<div class="ag-tl" id="ag-proj"><span>Projeção de vendas</span><b>…</b><small>no mês, pela tele e clínica escolhidas</small></div>'; return agProjTile(P); };
     const tile = (rot, val, nota) => '<div class="ag-tl"><span>'+rot+'</span><b>'+val+'</b><small>'+(nota || '&nbsp;')+'</small></div>';
     $('#ag-tot').innerHTML = '<div class="card ag-sm'+(AG.minT ? ' min' : '')+'" id="ag-ct"><button type="button" class="ag-min" data-min="t" aria-expanded="'+(AG.minT ? 'false' : 'true')+'" aria-label="Minimizar totais" title="Minimizar"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><h2>'+dBR(AG.ini)+' a '+dBR(AG.fim)+'</h2><div class="ag-tls">'
-      + tile('Agendamentos', nAg, r.data.filter(g => g.status !== 'agendado').length+' confirmados ou com resultado')
+      + tile('Agendamentos', nAg, r.data.filter(g => !g._fora && g.status !== 'agendado').length+' confirmados ou com resultado')
       + tile('Visitas', vis, pct(vis, nAg)+' dos agendamentos')
-      + tile('Vendas', ven, pct(ven, vis)+' das visitas')
+      + tile('Vendas', ven, (() => { const f = r.data.filter(g => g._fora).length; return pct(ven, vis)+' das visitas'+(f ? ' · '+f+' de visita anterior' : ''); })())
       + tile('Vendas com NUV', tt.nuv, pct(tt.nuv, ven)+' das vendas')
-      + FONTES_V.map(f => { const n = r.data.filter(g => g.status === 'fechado' && g.fonte_venda === f[0]).length; return '<button type="button" class="ag-tl ag-tl-bt" data-tl-fonte="'+f[0]+'" title="Listar essas vendas embaixo (dá para exportar)"><span>Vendas de '+esc(f[1].toLowerCase())+'</span><b>'+n+'</b><small>'+pct(n, ven)+' das vendas · clique para listar</small></button>'; }).join('')
-      + (() => { const bh = agBH(), vbh = r.data.filter(g => g.status === 'fechado' && bh.has(g.tele_id)).length; return '<button type="button" class="ag-tl ag-tl-bt" id="ag-tl-bh" title="Listar essas vendas embaixo (dá para exportar)"><span>Vendas Tele BH</span><b>'+vbh+'</b><small>'+pct(vbh, ven)+' das vendas · clique para listar</small></button>'; })()
+      + FONTES_V.map(f => { const n = r.data.filter(g => agVenda(g) && g.fonte_venda === f[0]).length; return '<button type="button" class="ag-tl ag-tl-bt" data-tl-fonte="'+f[0]+'" title="Listar essas vendas embaixo (dá para exportar)"><span>Vendas de '+esc(f[1].toLowerCase())+'</span><b>'+n+'</b><small>'+pct(n, ven)+' das vendas · clique para listar</small></button>'; }).join('')
+      + (() => { const bh = agBH(), vbh = r.data.filter(g => agVenda(g) && bh.has(g.tele_id)).length; return '<button type="button" class="ag-tl ag-tl-bt" id="ag-tl-bh" title="Listar essas vendas embaixo (dá para exportar)"><span>Vendas Tele BH</span><b>'+vbh+'</b><small>'+pct(vbh, ven)+' das vendas · clique para listar</small></button>'; })()
       + pjh()
       + tile('Agendamento → venda', pct(ven, nAg), 'vendas ÷ agendamentos')
       + '</div><p class="sub ag-nota">Visitas = pacientes atendidos (vieram à clínica); vendas = agendamentos fechados. Contam os agendamentos do período e dos filtros. Projeção = vendas do mês ÷ dias úteis já trabalhados × dias úteis do mês (seg–sáb, sem feriados nacionais). Muda só com a tele e a clínica escolhidas, nunca com as datas.</p></div>'; agMin('t', !!AG.minT); agProjCarregar();
@@ -2848,7 +2855,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const nomeT = Object.fromEntries(AG.teles.map(t => [t.id, t.nome])), sig = Object.fromEntries(AG.clinicas.map(c => [c.id, c.sigla]));
     const ct = AG_CATS.find(c => c[0] === AG.cat), base = ct ? AG.todos.filter(ct[5]) : AG.itens;
     const q = (AG.gq || '').trim().toLowerCase(), qd = soDigitos(AG.gq || '');
-    let lst = base.filter(g => (!AG.gcl || String(g.clinica_id) === AG.gcl) && agTeleOk(g) && (!AG.gfo || g.fonte_venda === AG.gfo) && (!AG.gst.length || AG.gst.includes(agKey(g))) && (!AG.gmo || (AG.gmo === 'nc' ? agNC(g) : String(g.motivo_id) === AG.gmo && !agNC(g))) && (!q || String(g.paciente || '').toLowerCase().includes(q) || (qd && soDigitos(g.telefone).includes(qd)) || String(nomeT[g.tele_id] || '').toLowerCase().includes(q)));
+    let lst = base.filter(g => (!AG.gcl || String(g.clinica_id) === AG.gcl) && agTeleOk(g) && (!AG.gfo || g.fonte_venda === AG.gfo) && (!AG.gst.length || (AG.gst.includes(agKey(g)) && (agKey(g) !== 'fechado' || agVenda(g)))) && (!AG.gmo || (AG.gmo === 'nc' ? agNC(g) : String(g.motivo_id) === AG.gmo && !agNC(g))) && (!q || String(g.paciente || '').toLowerCase().includes(q) || (qd && soDigitos(g.telefone).includes(qd)) || String(nomeT[g.tele_id] || '').toLowerCase().includes(q)));
     const o = AG.ord || { k: 'data', d: -1 }, f = agOrdV[o.k] || agOrdV.data;
     lst = lst.slice().sort((a, b) => o.d * String(f(a)).localeCompare(String(f(b)), 'pt-BR', { numeric: true, sensitivity: 'base' }) || (b.id - a.id));
     AG.gridLst = lst; AG.gridFiltro = !!(ct || AG.st || q || AG.gcl || AG.gmo || AG.gtl || AG.gfo || AG.gst.length);
@@ -3013,18 +3020,24 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   function agXlsGerar(o){
     const X = window.XLSX, L = (o.soTela ? AG.gridLst : AG.todos) || [], nomeT = Object.fromEntries(AG.teles.map(t => [t.id, t.nome])), sig = Object.fromEntries(AG.clinicas.map(c => [c.id, c.sigla])), nomeC = Object.fromEntries(AG.clinicas.map(c => [c.id, c.sigla+' · '+c.nome]));
     const gDe = g => o.sep === 'clin' ? (nomeC[g.clinica_id] || 'Sem clínica') : o.sep === 'tele' ? (nomeT[g.tele_id] || 'Tele') : 'Todos';
-    const perChave = g => { const d = g.data_agendamento; if (o.gr === 'mes') return d.slice(0, 7); if (o.gr === 'dia') return d; const dt = new Date(d+'T12:00:00'); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7)); return dt.toLocaleDateString('sv-SE'); };
+    const perChave = (g, d) => { d = d || g.data_agendamento; if (o.gr === 'mes') return d.slice(0, 7); if (o.gr === 'dia') return d; const dt = new Date(d+'T12:00:00'); dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7)); return dt.toLocaleDateString('sv-SE'); };
     const perTxt = k => { if (o.gr === 'mes') return k.slice(5)+'/'+k.slice(0, 4); if (o.gr === 'dia') return dBR(k); const f = new Date(k+'T12:00:00'); f.setDate(f.getDate() + 6); return dBR(k)+' a '+dBR(f.toLocaleDateString('sv-SE')); };
     const cats = AG_CATS.filter(c => c[0] !== 'todos'), cmp = (a, b) => String(a).localeCompare(String(b), 'pt-BR');
     const wb = X.utils.book_new(), nomes = new Set(), aba = n => { let b = String(n).replace(/[\\\/\?\*\[\]:]/g, '-').slice(0, 31) || 'Planilha', i = 2; while (nomes.has(b.toLowerCase())) b = b.slice(0, 28)+' '+(i++); nomes.add(b.toLowerCase()); return b; };
     const colW = (ws, w) => { ws['!cols'] = w.map(x => ({ wch: x })); };
     if (o.conteudo.includes('resumo')){
       const cab = [o.sep === 'clin' ? 'Clínica' : o.sep === 'tele' ? 'Tele' : 'Grupo', o.gr === 'dia' ? 'Dia' : o.gr === 'sem' ? 'Semana' : 'Mês', 'Agendamentos'].concat(cats.map(c => c[1]), ['% compareceu', '% fechou']);
-      const lin = l => { const n = l.length, c = cats.map(x => l.filter(x[5]).length), aten = c[1], fech = c[2]; return [n].concat(c, [n ? aten / n : 0, aten ? fech / aten : 0]); };
+      // visitas contam no dia da visita; vendas (Fecharam / Com NUV) no dia da venda
+      const VENDA = ['fech', 'nuv'];
+      const lin = (lv, lf) => { const n = lv.length, c = cats.map(x => (VENDA.includes(x[0]) ? lf : lv).filter(x[5]).length), aten = c[1], fech = c[2]; return [n].concat(c, [n ? aten / n : 0, aten ? fech / aten : 0]); };
+      const visOf = l => l.filter(g => !g._fora), venOf = l => l.filter(agVenda);
       const rows = [cab], grupos = {}; L.forEach(g => { (grupos[gDe(g)] = grupos[gDe(g)] || []).push(g); });
-      Object.keys(grupos).sort(cmp).forEach(gn => { const por = {}; grupos[gn].forEach(g => { (por[perChave(g)] = por[perChave(g)] || []).push(g); });
-        Object.keys(por).sort().forEach(k => rows.push([gn, perTxt(k)].concat(lin(por[k])))); rows.push([gn, 'TOTAL'].concat(lin(grupos[gn]))); });
-      if (Object.keys(grupos).length > 1) rows.push(['TOTAL GERAL', ''].concat(lin(L)));
+      Object.keys(grupos).sort(cmp).forEach(gn => { const pv = {}, pf = {};
+        visOf(grupos[gn]).forEach(g => { (pv[perChave(g)] = pv[perChave(g)] || []).push(g); });
+        venOf(grupos[gn]).forEach(g => { const k = perChave(g, agDV(g)); (pf[k] = pf[k] || []).push(g); });
+        Array.from(new Set(Object.keys(pv).concat(Object.keys(pf)))).sort().forEach(k => rows.push([gn, perTxt(k)].concat(lin(pv[k] || [], pf[k] || []))));
+        rows.push([gn, 'TOTAL'].concat(lin(visOf(grupos[gn]), venOf(grupos[gn])))); });
+      if (Object.keys(grupos).length > 1) rows.push(['TOTAL GERAL', ''].concat(lin(visOf(L), venOf(L))));
       const ws = X.utils.aoa_to_sheet(rows); colW(ws, [26, 24, 13, 11, 10, 10, 13, 17, 13, 10]);
       for (let r = 1; r < rows.length; r++){ [cab.length - 2, cab.length - 1].forEach(c => { const a = ws[X.utils.encode_cell({ r, c })]; if (a) a.z = '0%'; }); }
       ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: cab.length - 1 } }) };
@@ -3032,12 +3045,12 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     }
     if (o.conteudo.includes('lista')){
       const sel = o.soTela ? L : L.filter(g => o.cats.some(k => (AG_CATS.find(c => c[0] === k) || [])[5](g)));
-      const cab = ['Clínica', 'Tele', 'Paciente', 'Telefone', 'Data', 'Hora', 'Status', 'Fonte da venda', 'Motivo'];
+      const cab = ['Clínica', 'Tele', 'Paciente', 'Telefone', 'Data da visita', 'Hora', 'Status', 'Data da venda', 'Fonte da venda', 'Motivo'];
       const ord = (a, b) => cmp(a.data_agendamento+' '+(a.hora || ''), b.data_agendamento+' '+(b.hora || '')) || (a.id - b.id);
-      const linha = g => [sig[g.clinica_id] || '', nomeT[g.tele_id] || 'Tele', g.paciente || '', fmtTel(g.telefone) || String(g.telefone || ''), dBR(g.data_agendamento), hhm(g.hora), (AG_ST[agKey(g)] || '')+(agNuv(g) ? ' + NUV' : ''), g.status === 'fechado' ? fonteTxt(g.fonte_venda) : '', g.status === 'nao_fechou' ? agMotivo(g) : ''];
+      const linha = g => [sig[g.clinica_id] || '', nomeT[g.tele_id] || 'Tele', g.paciente || '', fmtTel(g.telefone) || String(g.telefone || ''), dBR(g.data_agendamento), hhm(g.hora), (AG_ST[agKey(g)] || '')+(g.status === 'fechado' && g.nuv ? ' + NUV' : ''), g.status === 'fechado' ? dBR(agDV(g)) : '', g.status === 'fechado' ? fonteTxt(g.fonte_venda) : '', g.status === 'nao_fechou' ? agMotivo(g) : ''];
       const grupos = {}; sel.forEach(g => { (grupos[o.sep === 'nada' ? 'Pacientes' : gDe(g)] = grupos[o.sep === 'nada' ? 'Pacientes' : gDe(g)] || []).push(g); });
       const ks = Object.keys(grupos).sort(cmp); if (!ks.length) ks.push('Pacientes');
-      ks.forEach(k => { const rows = [cab].concat((grupos[k] || []).slice().sort(ord).map(linha)), ws = X.utils.aoa_to_sheet(rows); colW(ws, [8, 22, 30, 17, 11, 7, 18, 14, 40]);
+      ks.forEach(k => { const rows = [cab].concat((grupos[k] || []).slice().sort(ord).map(linha)), ws = X.utils.aoa_to_sheet(rows); colW(ws, [8, 22, 30, 17, 12, 7, 18, 12, 14, 40]);
         ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(rows.length - 1, 1), c: cab.length - 1 } }) };
         X.utils.book_append_sheet(wb, ws, aba(o.sep === 'clin' ? (k.split(' · ')[0] || k) : k)); });
     }
@@ -3047,8 +3060,8 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   function agResultadoHtml(g){
     const des = '<button type="button" class="btn ghost" data-desfaz>Desfazer</button>';
     if (g.status === 'nao_apto' || g.status === 'inativo') return '<div class="ag-rs"><p class="meta"><b>'+(g.status === 'inativo' ? 'Paciente inativo' : 'Não apto')+'.</b> Para mudar, desfaça o resultado.</p><div class="btns">'+des+'</div><div class="err" data-err role="alert"></div></div>';
-    if (g.status === 'fechado') return '<div class="ag-rs">'+(agNuv(g) || g.fonte_venda ? '<p class="meta"><b>'+(agNuv(g) ? 'Fechado com NUV' : 'Fechado')+'.</b>'+(g.fonte_venda ? ' Fonte: '+esc(fonteTxt(g.fonte_venda))+'.' : '')+'</p>' : '')+'<div class="btns">'+(agNuv(g) ? '<button type="button" class="btn ghost" data-fechou>Tirar NUV (só fechou)</button>' : '<button type="button" class="btn ghost" data-fnuv>Também vendeu NUV</button>')+des+'</div><div class="err" data-err role="alert"></div></div>';
-    if (g.status === 'nao_fechou') return '<div class="ag-rs"><div class="btns">'+des+'</div><div class="err" data-err role="alert"></div></div>';
+    if (g.status === 'fechado') return '<div class="ag-rs"><p class="meta"><b>'+(g.nuv ? 'Fechado com NUV' : 'Fechado')+'.</b>'+(g.fonte_venda ? ' Fonte: '+esc(fonteTxt(g.fonte_venda))+'.' : '')+' Venda em '+dBR(agDV(g))+'.</p><div class="btns">'+(g.nuv ? '<button type="button" class="btn ghost" data-fechou>Tirar NUV (só fechou)</button>' : '<button type="button" class="btn ghost" data-fnuv>Também vendeu NUV</button>')+des+'</div><div class="err" data-err role="alert"></div></div>';
+    if (g.status === 'nao_fechou') return '<div class="ag-rs">'+(agNC(g) ? '' : '<p class="meta">O paciente voltou e fechou? A visita continua no dia '+dBR(g.data_agendamento)+' e a venda entra no dia que você escolher.</p>')+'<div class="btns">'+(agNC(g) ? '' : '<button type="button" class="btn" data-fechou>Fechou depois</button><button type="button" class="btn" data-fnuv>Fechou depois com NUV</button>')+des+'</div><div class="err" data-err role="alert"></div></div>';
     if (g.data_agendamento > hoje()) return '<div class="ag-rs"><p class="meta">O atendimento poderá ser marcado a partir de '+dBR(g.data_agendamento)+'.</p></div>';
     const nf = '<div class="form" data-nf hidden><label class="field">Motivo<select data-mot><option value="">Escolha...</option>'+AG.motivos.filter(x => x.nome !== 'Paciente não compareceu').map(x => '<option value="'+x.id+'" data-o="'+(x.exige_obs ? 1 : 0)+'">'+esc(x.nome)+'</option>').join('')+'</select></label>'
       + '<label class="field">Observação <small data-oh>(opcional)</small><textarea data-obs rows="2" maxlength="300"></textarea></label><button type="button" class="btn" data-salvar-nf>Salvar</button></div>';
@@ -3059,19 +3072,20 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   function agPedeFonte(m, ok){
     let bx = m.querySelector('[data-fonte-box]');
     if (!bx){ bx = document.createElement('div'); bx.className = 'form'; bx.setAttribute('data-fonte-box', ''); const e = m.querySelector('[data-err]'); e.parentNode.insertBefore(bx, e); }
-    bx.innerHTML = '<b>Qual a fonte da venda?</b><div class="btns">'+FONTES_V.map(x => '<button type="button" class="btn" data-fonte="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
-    bx.querySelectorAll('[data-fonte]').forEach(b => b.addEventListener('click', () => ok(b.dataset.fonte)));
+    const g = AG.todos.find(x => x.id === Number(m.dataset.ag)) || {}, hj = hoje();
+    bx.innerHTML = '<label class="field">Data da venda<input type="date" data-dv value="'+(g.status === 'fechado' && g.data_venda ? g.data_venda : hj)+'" min="'+(g.data_agendamento || '')+'" max="'+hj+'"></label><b>Qual a fonte da venda?</b><div class="btns">'+FONTES_V.map(x => '<button type="button" class="btn" data-fonte="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+    bx.querySelectorAll('[data-fonte]').forEach(b => b.addEventListener('click', () => ok(b.dataset.fonte, bx.querySelector('[data-dv]').value)));
     bx.scrollIntoView({ block: 'nearest' });
   }
   function agResultadoLiga(m, g){
     const erro = t => { const e = m.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
-    const envia = async (res, mot, obs, fonte) => {
+    const envia = async (res, mot, obs, fonte, dv) => {
       if ((res === 'fechado' || res === 'fechado_nuv') && !fonte){
-        if (g.status === 'fechado' && g.fonte_venda) fonte = g.fonte_venda;
-        else return agPedeFonte(m, f => envia(res, null, null, f));
+        if (g.status === 'fechado' && g.fonte_venda){ fonte = g.fonte_venda; dv = g.data_venda; }
+        else { m.dataset.ag = g.id; return agPedeFonte(m, (f, d) => envia(res, null, null, f, d)); }
       }
       erro(''); m.querySelectorAll('button').forEach(b => b.disabled = true);
-      const r = await sb.rpc('definir_resultado', { p_id: g.id, p_resultado: res, p_motivo: mot || null, p_obs: obs || null, p_fonte: fonte || null });
+      const r = await sb.rpc('definir_resultado', { p_id: g.id, p_resultado: res, p_motivo: mot || null, p_obs: obs || null, p_fonte: fonte || null, p_data_venda: dv || null });
       if (r.error){ m.querySelectorAll('button').forEach(b => b.disabled = false); return erro(msgErro(r.error)); }
       m.remove(); agendaDados();
     };
