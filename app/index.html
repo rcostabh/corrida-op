@@ -263,7 +263,7 @@ li:first-child>.ag-i{border-top:0}
   };
   const guarda = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 
-  const VERSAO = '2026-12-01 · paciente inativo e fonte da venda';
+  const VERSAO = '2026-12-10 · data da venda separada da visita';
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
     let recarregou = false;
@@ -386,8 +386,11 @@ li:first-child>.ag-i{border-top:0}
       await motivosCarregar();
       let q = sb.from('agendamentos').select('status,tipo,motivo_id,data_agendamento').is('excluido_em', null).gte('data_agendamento', ymd(a, m, 1)).lte('data_agendamento', ymd(a, m, new Date(a, m + 1, 0).getDate())).limit(5000);
       q = eu.papel === 'gerente' ? q.in('clinica_id', minhasClin.length ? minhasClin : [0]) : q.eq('tele_id', eu.id);
-      r = await q;
-      if (!r.error){ ags = r.data || []; r = { data: [agNumeros(ags)] }; }
+      let qv = sb.from('agendamentos').select('id', { count: 'exact', head: true }).is('excluido_em', null).eq('status', 'fechado').gte('data_venda', ymd(a, m, 1)).lte('data_venda', ymd(a, m, new Date(a, m + 1, 0).getDate()));
+      qv = eu.papel === 'gerente' ? qv.in('clinica_id', minhasClin.length ? minhasClin : [0]) : qv.eq('tele_id', eu.id);
+      const [r1, rv] = await Promise.all([q, qv]); r = r1;
+      if (!r.error && !rv.error){ ags = r.data || []; const nn = agNumeros(ags); nn.vendas = rv.count || 0; r = { data: [nn] }; }
+      else if (!r.error) r = { error: rv.error };
     } else r = await sb.rpc('resumo_mes', { p_ini: ymd(a, m, 1) });
     if (aba !== 'inicio') return;
     const du = diasUteis(a, m, agora.getDate()), linha = r.data && r.data[0] ? r.data[0] : { visitas: 0, vendas: 0 };
@@ -456,7 +459,8 @@ li:first-child>.ag-i{border-top:0}
   function resultadoHtml(g){
     const des = txt => '<button type="button" class="link" data-rs-desfaz style="justify-self:start">'+txt+'</button>';
     if (g.status === 'fechado' || g.status === 'nao_fechou' || g.status === 'nao_apto' || g.status === 'inativo')
-      return (g.status === 'nao_fechou' ? '<p class="meta"><b>Motivo:</b> '+esc(motivoTxt(g))+'</p>' : g.status === 'nao_apto' ? '<p class="meta"><b>Não apto.</b> Para mudar, desfaça o resultado.</p>' : g.status === 'inativo' ? '<p class="meta"><b>Paciente inativo.</b> Para mudar, desfaça o resultado.</p>' : g.status === 'fechado' && (g.nuv || g.fonte_venda) ? '<p class="meta"><b>'+(g.nuv ? 'Fechado com NUV' : 'Fechado')+'.</b>'+(g.fonte_venda ? ' Fonte: '+esc(fonteTxt(g.fonte_venda))+'.' : '')+'</p>' : '')+'<div class="rs">'+(g.status === 'fechado' ? '<div class="btns">'+(g.nuv ? '<button type="button" class="btn ghost sm" data-rs-ok>Tirar NUV (só fechou)</button>' : '<button type="button" class="btn ghost sm" data-rs-nuv>Também vendeu NUV</button>')+'</div>' : '')+des('Desfazer resultado')+'<div class="err" data-rs-err role="alert"></div></div>';
+      return (g.status === 'nao_fechou' ? '<p class="meta"><b>Motivo:</b> '+esc(motivoTxt(g))+'</p>' : g.status === 'nao_apto' ? '<p class="meta"><b>Não apto.</b> Para mudar, desfaça o resultado.</p>' : g.status === 'inativo' ? '<p class="meta"><b>Paciente inativo.</b> Para mudar, desfaça o resultado.</p>' : g.status === 'fechado' ? '<p class="meta"><b>'+(g.nuv ? 'Fechado com NUV' : 'Fechado')+'.</b>'+(g.fonte_venda ? ' Fonte: '+esc(fonteTxt(g.fonte_venda))+'.' : '')+' Venda em '+dBR(g.data_venda || g.data_agendamento)+'.</p>' : '')
+        +(g.status === 'nao_fechou' && !ehNC(g) ? '<div class="btns"><button type="button" class="btn verde fe" data-rs-ok>Fechou depois</button><button type="button" class="btn verde fe" data-rs-nuv>Fechou depois com NUV</button></div><p class="meta">A visita continua no dia dela; a venda entra na data que você escolher.</p>' : '')+'<div class="rs">'+(g.status === 'fechado' ? '<div class="btns">'+(g.nuv ? '<button type="button" class="btn ghost sm" data-rs-ok>Tirar NUV (só fechou)</button>' : '<button type="button" class="btn ghost sm" data-rs-nuv>Também vendeu NUV</button>')+'</div>' : '')+des('Desfazer resultado')+'<div class="err" data-rs-err role="alert"></div></div>';
     if (g.data_agendamento > hoje()) return '';
     const ate = g.status === 'atendido';
     return '<div class="rs"><b>'+(ate ? 'Atendido. E o contrato?' : 'Resultado do atendimento')+'</b>'+(g.status === 'faltou' ? '<p class="meta">Marcado sozinho como Não compareceu, 1 hora depois do horário. Se o paciente chegou, marque o resultado.</p>' : '')+'<div class="btns"><button type="button" class="btn verde fe" data-rs-ok>Fechado</button><button type="button" class="btn verde fe" data-rs-nuv>Fechou com NUV</button><button type="button" class="btn verm" data-rs-nao>Não fechou</button><button type="button" class="btn ghost" data-rs-na>Não apto</button><button type="button" class="btn ghost" data-rs-in>Paciente inativo</button></div>'
@@ -466,19 +470,19 @@ li:first-child>.ag-i{border-top:0}
   }
   function resultadoLiga(ov, g, depois){
     const erro = t => { const e = $('[data-rs-err]', ov); if (e) e.textContent = t || ''; };
-    const envia = async (res, mot, obs, fonte) => {
+    const envia = async (res, mot, obs, fonte, dv) => {
       if ((res === 'fechado' || res === 'fechado_nuv') && !fonte){
-        if (g.status === 'fechado' && g.fonte_venda) fonte = g.fonte_venda;
+        if (g.status === 'fechado' && g.fonte_venda){ fonte = g.fonte_venda; dv = g.data_venda; }
         else {
           let bx = $('[data-fonte-box]', ov);
           if (!bx){ bx = document.createElement('div'); bx.className = 'nfb'; bx.setAttribute('data-fonte-box', ''); const e = $('[data-rs-err]', ov); e.parentNode.insertBefore(bx, e); }
-          bx.innerHTML = '<b>Qual a fonte da venda?</b><div class="btns">'+FONTES_V.map(x => '<button type="button" class="btn verde fe" data-fonte="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
-          $$('[data-fonte]', bx).forEach(b => b.addEventListener('click', () => envia(res, null, null, b.dataset.fonte)));
+          bx.innerHTML = '<label class="field">Data da venda<input type="date" data-dv value="'+hoje()+'" min="'+g.data_agendamento+'" max="'+hoje()+'"></label><b>Qual a fonte da venda?</b><div class="btns">'+FONTES_V.map(x => '<button type="button" class="btn verde fe" data-fonte="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+          $$('[data-fonte]', bx).forEach(b => b.addEventListener('click', () => envia(res, null, null, b.dataset.fonte, $('[data-dv]', bx).value)));
           bx.scrollIntoView({ block: 'nearest' }); return;
         }
       }
       erro(''); $$('button', ov).forEach(b => b.disabled = true);
-      const r = await sb.rpc('definir_resultado', { p_id: g.id, p_resultado: res, p_motivo: mot || null, p_obs: obs || null, p_fonte: fonte || null });
+      const r = await sb.rpc('definir_resultado', { p_id: g.id, p_resultado: res, p_motivo: mot || null, p_obs: obs || null, p_fonte: fonte || null, p_data_venda: dv || null });
       if (r.error){ $$('button', ov).forEach(b => b.disabled = false); return erro(msgErro(r.error)); }
       toast(res === 'atendido' ? 'Marcado como atendido.' : res === 'fechado' ? 'Marcado como fechado.' : res === 'fechado_nuv' ? 'Marcado como fechado com NUV.' : res === 'nao_fechou' ? 'Marcado como não fechou.' : res === 'nao_apto' ? 'Marcado como não apto.' : res === 'inativo' ? 'Marcado como paciente inativo.' : 'Desfeito.'); ov.remove(); depois();
     };
@@ -760,11 +764,14 @@ li:first-child>.ag-i{border-top:0}
     let pl = sb.from('planilha_diaria').select('visitas,vendas').gte('data_ref', GA.ini).lte('data_ref', GA.fim).limit(5000);
     if (GA.tele){ q = q.eq('tele_id', Number(GA.tele)); pl = pl.eq('usuario_id', Number(GA.tele)); } else pl = pl.in('usuario_id', GA.teles.map(t => t.id));
     if (GA.clin){ q = q.eq('clinica_id', Number(GA.clin)); pl = pl.eq('clinica_id', Number(GA.clin)); }
-    const [r, rp] = await Promise.all([q, pl]);
+    let qv = sb.from('agendamentos').select('id', { count: 'exact', head: true }).is('excluido_em', null).eq('status', 'fechado').gte('data_venda', GA.ini).lte('data_venda', GA.fim);
+    if (GA.tele) qv = qv.eq('tele_id', Number(GA.tele));
+    if (GA.clin) qv = qv.eq('clinica_id', Number(GA.clin));
+    const [r, rp, rv] = await Promise.all([q, pl, qv]);
     if (!$('#g-tot')) return;
-    const er = r.error || rp.error;
+    const er = r.error || rp.error || rv.error;
     if (er){ $('#g-tot').innerHTML = '<div class="card"><div class="err">'+esc(msgErro(er))+'</div></div>'; return; }
-    const nAg = r.data.length, nn = agNumeros(r.data), vis = nn.visitas, ven = nn.vendas;
+    const nAg = r.data.length, nn = agNumeros(r.data), vis = nn.visitas, ven = rv.count || 0;
     const pct = (a, b) => b > 0 ? Math.round(a / b * 100)+'%' : '—';
     const tl = (rot, val, nota) => '<div class="tl"><span class="tl-r">'+rot+'</span><b class="tl-v">'+val+'</b><span class="tl-n">'+nota+'</span></div>';
     $('#g-tot').innerHTML = '<div class="tiles gt">'+tl('Agendamentos', nAg, r.data.filter(g => g.status !== 'agendado').length+' confirmados ou com resultado')+tl('Visitas', vis, pct(vis, nAg)+' dos agend.')+tl('Vendas', ven, pct(ven, vis)+' das visitas')+tl('Agend. → venda', pct(ven, nAg), 'vendas ÷ agend.')+'</div>';
