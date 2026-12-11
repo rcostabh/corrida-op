@@ -689,6 +689,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.49.1', '2026-12-11', 'Correção: o site parou de abrir depois da 1.49.0 por um erro na ordem do código da agenda. Voltou ao normal.'],
     ['1.49.0', '2026-12-10', 'Agenda das teles: a venda tem data própria. Quando o paciente visita, não fecha e volta dias depois, a visita fica no dia em que ele esteve e a venda entra no dia em que foi lançada (Fechou depois, escolhendo a data, que vem com hoje). Vendas, fontes, NUV, Tele BH, projeção e o Excel contam pela data da venda; visitas e agendamentos, pela data da visita.'],
     ['1.48.0', '2026-12-10', 'Agenda das teles: novos quadros Vendas de lead, Vendas de indicação e Vendas de repique, com a porcentagem sobre as vendas. Clicar num deles lista essas vendas embaixo, prontas para exportar. A lista ganhou o filtro Fonte da venda.'],
     ['1.47.1', '2026-12-03', 'Agenda das teles: clicar no quadro Vendas Tele BH lista essas vendas embaixo, já filtradas e prontas para exportar no Excel. O filtro de Tele da lista ganhou a opção Todas as teles de BH.'],
@@ -2581,6 +2582,9 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const AG = { ini: mesIni(), fim: hoje(), dia: hoje(), vis: 'dia', tk: 0, tele: '', clin: '', st: '', cat: '', gq: '', gcl: '', gmo: '', gtl: '', gfo: '', gst: [], ord: { k: 'data', d: -1 }, agrup: 'clin', teles: [], clinicas: [], motivos: [], todos: [] };
   const AG_ST = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', fechado: 'Fechado', nao_fechou: 'Não fechou', nao_compareceu: 'Não compareceu', nao_apto: 'Não apto', inativo: 'Paciente inativo', faltou: 'Não compareceu' };
   const agTag = g => g.tipo === 'retorno' ? ' ↩ retorno' : g.tipo === 'acompanhante' ? ' + acompanhante' : '';
+  const agDV = g => g.data_venda || g.data_agendamento;   /* data da venda (pode ser dias depois da visita) */
+  const agVenda = g => g.status === 'fechado' && agDV(g) >= AG.ini && agDV(g) <= AG.fim;   /* venda que conta no período */
+  const agNuv = g => agVenda(g) && !!g.nuv;
   const agVis = g => !g._fora && g.tipo !== 'retorno' && (g.status === 'atendido' || g.status === 'fechado' || (g.status === 'nao_fechou' && !agNC(g)));   /* retorno conta venda, não visita */
   const agNC = g => g.status === 'nao_fechou' && (AG.motivos.find(x => x.id === g.motivo_id) || {}).nome === 'Paciente não compareceu';
   const agKey = g => g.status === 'faltou' || agNC(g) ? 'nao_compareceu' : g.status;
@@ -2627,9 +2631,6 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     return '<div class="ag-cl">'+cs.map(c => '<span style="--c:'+esc(c.cor || '#5b9bff')+'"><b>'+esc(c.sigla)+'</b> <em>'+esc(agTxtTot(agTotais(its.filter(g => g.clinica_id === c.id))))+'</em></span>').join('')+'</div>';
   }
   const agChip = st => '<span class="ag-st '+agStCls(st)+'">'+(AG_ST[st] || 'Agendado')+'</span>';
-  const agDV = g => g.data_venda || g.data_agendamento;   /* data da venda (pode ser dias depois da visita) */
-  const agVenda = g => g.status === 'fechado' && agDV(g) >= AG.ini && agDV(g) <= AG.fim;   /* venda que conta no período */
-  const agNuv = g => agVenda(g) && !!g.nuv;
   const FONTES_V = [['lead', 'Lead'], ['indicacao', 'Indicação'], ['repique', 'Repique']];
   const fonteTxt = f => (FONTES_V.find(x => x[0] === f) || [, ''])[1];
   const agChipG = g => agChip(agKey(g))+(g.status === 'fechado' && g.nuv ? ' <span class="ag-st fe">+ NUV</span>' : '')+(g.status === 'fechado' && agDV(g) !== g.data_agendamento ? ' <span class="ag-st fe">venda '+dBR(agDV(g)).slice(0, 5)+'</span>' : '')+(g.status === 'fechado' && g.fonte_venda ? ' <span class="ag-st">'+esc(fonteTxt(g.fonte_venda))+'</span>' : '');
