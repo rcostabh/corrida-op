@@ -78,6 +78,11 @@ input:focus,select:focus{outline:none;background:var(--surface);border-color:var
 .ag-i{width:100%;border:0;background:transparent;color:var(--ink);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line);text-align:left;font:500 15px var(--font);cursor:pointer}
 li:first-child>.ag-i{border-top:0}
 .ag-n{display:grid;min-width:0}.ag-n small{color:var(--muted);font-size:12.5px}.ag-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-click{cursor:pointer}.rk-click:active{opacity:.7}
+.ex-tot{font-size:15px}.ex-tot b{font:800 30px var(--font);color:var(--accent)}
+.ex-res{width:100%;border-collapse:collapse;font-size:13px}.ex-res th,.ex-res td{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}.ex-res thead th{border-top:0;color:var(--muted);font-weight:600}
+.ex-lis{list-style:none;margin:0;padding:0}.ex-lis>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.ex-lis .btns{display:flex;gap:6px}.ex-lis .ex-form{grid-column:1/-1}
+.ex-f{display:grid;gap:10px;padding:12px;background:var(--surface-2);border-radius:14px}.ex-f .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sheet{position:fixed;inset:0;z-index:70;background:rgba(10,10,20,.6);display:flex;align-items:flex-end;justify-content:center}
 .sh-c{background:var(--surface);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
 .sh-c .cv{width:100%;height:auto;border-radius:14px;display:block}
@@ -285,7 +290,7 @@ li:first-child>.ag-i{border-top:0}
   };
   const guarda = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 
-  const VERSAO = '2026-12-14 · pista nova e prêmios em dinheiro';
+  const VERSAO = '2026-12-14 · extrato de pontos na corrida';
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
     let recarregou = false;
@@ -984,6 +989,81 @@ li:first-child>.ag-i{border-top:0}
     return { cols, rows, H, W, pt };
   }
 
+  /* Extrato de pontos: clicar no nome na classificação (ou no carrinho) mostra o que a pessoa lançou na campanha, quanto cada coisa deu e permite corrigir ou cancelar. */
+  document.addEventListener('click', e => { const b = e.target.closest('[data-extrato]'); if (b && $('#k-rank')) extratoAbrir(Number(b.dataset.extrato)); });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-extrato]')){ e.preventDefault(); extratoAbrir(Number(e.target.dataset.extrato)); } });
+  const podeExtrato = id => !!eu && (eu.papel === 'gestor' || eu.papel === 'gerente' || eu.id === id);
+  const ptsRegra = (r, qtd, valor, div, dias) => {
+    if (r.modo === 'faixa') return (dias || []).reduce((t, v) => t + (r.faixas || []).reduce((m, f) => v > Number(f.acima) ? Math.max(m, Number(f.pontos)) : m, 0), 0);
+    if (r.div_passo != null && div) return Math.floor(qtd / Number(r.div_passo)) * r.div_pontos;
+    if (r.modo === 'ocorrencia') return Math.round(qtd * r.pontos);
+    if (r.modo === 'quantidade') return Math.floor(qtd / Number(r.passo)) * r.pontos;
+    return Math.floor(valor / Number(r.passo)) * r.pontos; };
+  const regraTxt = r => r.modo === 'faixa' ? (r.faixas || []).map(f => 'acima de '+brl(f.acima)+' = '+f.pontos).join(' · ')+' (por dia)'
+    : r.modo === 'ocorrencia' ? r.pontos+' por unidade' : r.modo === 'quantidade' ? r.pontos+' a cada '+Number(r.passo) : r.pontos+' a cada '+brl(r.passo);
+  async function extratoAbrir(uid){
+    const c = K.camps.find(x => x.id === K.sel); if (!c) return; K.camp = c;
+    const e = (K.ents || {})[uid] || { nome: '#'+uid };
+    let ov = $('#ex-ov'); if (ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'ex-ov'; ov.className = 'sheet'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Pontos de '+e.nome);
+    ov.innerHTML = '<div class="sh-c"><div class="line" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">'+esc(e.nome)+'</h2><p class="meta">'+esc(c.nome)+'</p></div><button type="button" class="sndbtn" data-exf aria-label="Fechar">×</button></div><div id="ex-corpo"><p class="sub">Carregando...</p></div></div>';
+    document.body.appendChild(ov);
+    const fecha = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
+    const esc_ = ev => { if (ev.key === 'Escape') fecha(); };
+    document.addEventListener('keydown', esc_);
+    ov.addEventListener('click', ev => { if (ev.target === ov || ev.target.closest('[data-exf]')) fecha(); });
+    await extratoCarregar(uid, ov);
+  }
+  async function extratoCarregar(uid, ov){
+    const c = K.camp, corpo = $('#ex-corpo', ov);
+    const rs = await Promise.all([
+      sb.from('lancamento_campanhas').select('status, motivo_cancelamento, lancamentos!inner(id, promotor_id, clinica_id, tipo_id, quantidade, valor, data_ref, criado_em, criado_por)').eq('campanha_id', c.id).eq('lancamentos.promotor_id', uid),
+      sb.from('regras_pontuacao').select('*').eq('campanha_id', c.id), sb.from('tipos_lancamento').select('id, nome, usa_valor'),
+      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('usuarios').select('id, nome, papel, cargo, cargos_extra').eq('id', uid)]);
+    const er = rs.find(r => r.error); if (er){ corpo.innerHTML = '<div class="err">'+esc(msgErro(er.error))+'</div>'; return; }
+    const ls = rs[0].data.map(x => Object.assign({ status: x.status, motivo_cancelamento: x.motivo_cancelamento }, x.lancamentos)).sort((a, b) => a.data_ref < b.data_ref ? 1 : a.data_ref > b.data_ref ? -1 : b.id - a.id);
+    const regras = rs[1].data, tipos = rs[2].data, autos = rs[3].data, u = rs[4].data[0] || {};
+    const div = u.papel === 'gerente' || /^divulgador/i.test(u.cargo || '') || (u.cargos_extra || []).some(x => /divulgador/i.test(x));
+    const tn = id => (tipos.find(t => t.id === id) || {}).nome || 'Tipo #'+id;
+    // resumo por tipo
+    const linhas = regras.map(r => { const v = ls.filter(l => l.status === 'valido' && l.tipo_id === r.tipo_id), qtd = v.reduce((t, l) => t + Number(l.quantidade), 0), val = v.reduce((t, l) => t + Number(l.valor || 0), 0);
+      const dias = {}; v.forEach(l => { dias[l.data_ref] = (dias[l.data_ref] || 0) + Number(l.valor || 0); });
+      const nome = tn(r.tipo_id), auto = /automático/.test(nome); let q = qtd, pts;
+      if (auto){ const a = autos.find(x => (x.tipo === 'visitas') === /visitas/i.test(nome)); q = a ? Number(a.qtd) : 0; pts = Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
+      else pts = ptsRegra(r, qtd, val, div, Object.values(dias));
+      if (!auto && !v.length) return null;
+      return { nome, regra: regraTxt(r)+(r.div_passo != null && div ? ' (divulgador/gerente: '+r.div_pontos+' a cada '+Number(r.div_passo)+')' : ''), qtd: q, val, pts, usaValor: (tipos.find(t => t.id === r.tipo_id) || {}).usa_valor, auto }; }).filter(Boolean);
+    const total = linhas.reduce((t, x) => t + x.pts, 0);
+    corpo.innerHTML = '<div class="ex-tot"><b>'+total+'</b> casas'+(c.voltas_max && total > c.voltas_max * c.casas ? ' <span class="meta">(limite da campanha: '+(c.voltas_max * c.casas)+')</span>' : '')+'</div>'
+      + '<table class="ex-res"><thead><tr><th>O quê</th><th>Lançado</th><th>Regra</th><th style="text-align:right">Casas</th></tr></thead><tbody>'
+      + (linhas.map(x => '<tr><td>'+esc(x.nome)+'</td><td>'+(x.usaValor ? brl(x.val) : Number(x.qtd).toLocaleString('pt-BR'))+'</td><td class="meta">'+esc(x.regra)+'</td><td style="text-align:right"><b>'+x.pts+'</b></td></tr>').join('') || '<tr><td colspan="4" class="meta">Nada lançado ainda.</td></tr>')+'</tbody></table>'
+      + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir.</p>' : '')
+      + '<h3 style="margin:16px 0 6px">Lançamentos</h3><ul class="items ex-lis">'
+      + (ls.map(l => '<li data-exl="'+l.id+'"><div><b>'+esc(tn(l.tipo_id))+'</b> · '+(l.valor != null ? brl(l.valor) : 'qtd '+Number(l.quantidade))+(l.status !== 'valido' ? ' <span class="chip off">cancelado</span>' : '')
+        + '<div class="meta">Dia '+dBR(l.data_ref)+' · lançado em '+new Date(l.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })+(l.status !== 'valido' && l.motivo_cancelamento ? ' · motivo: '+esc(l.motivo_cancelamento) : '')+'</div></div>'
+        + (l.status === 'valido' && eu && eu.papel !== 'promotor' ? '<div class="btns"><button type="button" class="btn ghost" data-exa="ed" data-id="'+l.id+'">Corrigir</button><button type="button" class="btn ghost" data-exa="ca" data-id="'+l.id+'">Excluir</button></div>' : '')+'<div class="ex-form" data-exform="'+l.id+'"></div></li>').join('') || '<li class="empty">Nenhum lançamento nesta campanha.</li>')+'</ul>';
+    $$('[data-exa]', corpo).forEach(b => b.addEventListener('click', () => {
+      const id = Number(b.dataset.id), l = ls.find(x => x.id === id), t = tipos.find(x => x.id === l.tipo_id) || {}, f = $('[data-exform="'+id+'"]', corpo);
+      $$('.ex-form', corpo).forEach(x => { if (x !== f) x.innerHTML = ''; });
+      f.innerHTML = b.dataset.exa === 'ed'
+        ? '<div class="form ex-f"><div class="g2"><label class="field">Quantidade<input data-q type="number" step="any" min="0.01" value="'+Number(l.quantidade)+'"></label>'+(t.usa_valor ? '<label class="field">Valor (R$)<input data-v type="number" step="0.01" min="0.01" value="'+(l.valor != null ? Number(l.valor) : '')+'"></label>' : '')+'</div><label class="field">Motivo da correção<input data-m type="text" autocomplete="off" placeholder="Ex.: digitei o valor errado"></label><div class="err" data-e role="alert"></div><div class="btns"><button type="button" class="btn" data-ok="ed">Salvar correção</button></div></div>'
+        : '<div class="form ex-f"><p class="meta">O lançamento sai desta campanha (fica registrado como cancelado, com o motivo).</p><label class="field">Motivo<input data-m type="text" autocomplete="off" placeholder="Ex.: lançado em duplicidade"></label><div class="err" data-e role="alert"></div><div class="btns"><button type="button" class="btn" data-ok="ca">Confirmar exclusão</button></div></div>';
+      const m = $('[data-m]', f); if (m) m.focus();
+      $('[data-ok]', f).addEventListener('click', async ev => {
+        const ok = ev.currentTarget, motivo = $('[data-m]', f).value.trim(), err = $('[data-e]', f);
+        if (motivo.length < 3){ err.textContent = 'Informe o motivo (mínimo 3 letras).'; return; }
+        ok.disabled = true; let r;
+        if (ok.dataset.ok === 'ed'){ const q = num($('[data-q]', f).value), vv = $('[data-v]', f) ? ($('[data-v]', f).value === '' ? null : num($('[data-v]', f).value)) : null;
+          if (!(q > 0)){ ok.disabled = false; err.textContent = 'A quantidade precisa ser maior que zero.'; return; }
+          r = await sb.rpc('editar_lancamento', { p_id: id, p_quantidade: q, p_valor: vv, p_motivo: motivo }); }
+        else r = await sb.rpc('cancelar_lancamento', { p_id: id, p_motivo: motivo, p_campanha: c.id });
+        ok.disabled = false;
+        if (r.error){ err.textContent = msgErro(r.error); return; }
+        toast(ok.dataset.ok === 'ed' ? 'Lançamento corrigido.' : 'Lançamento excluído desta campanha.');
+        await extratoCarregar(uid, ov); K.key = ''; K.cur = null; corridaAtualizar();
+      });
+    }));
+  }
   async function corridaCarregar(){
     $('#main').innerHTML = '<div class="card"><p class="sub">Carregando...</p></div>';
     const [{ data, error }, rpart] = await Promise.all([sb.from('campanhas').select('*'), sb.from('campanha_participantes').select('campanha_id').eq('usuario_id', eu.id)]);
@@ -1176,7 +1256,7 @@ li:first-child>.ag-i{border-top:0}
 
     // classificação e prêmios
     $('#k-rank').innerHTML = rank.map(r => { const e = ents[r[idCol]];
-      return '<div class="rk'+(ehMeu(r[idCol])?' eu':'')+'"><span class="pos">'+r.posicao+'º</span>'+(modo==='promotor'?avatar({nome:e.nome,foto_url:e.foto_url}):'<span class="av" style="background:'+esc(e.cor)+';color:#fff">'+esc(e.tag)+'</span>')+'<div style="min-width:0"><b>'+esc(e.nome)+'</b><p class="meta">'+esc(e.sub)+' · volta '+r.volta+', casa '+r.casa_na_volta+'</p></div><span class="pts">'+r.pontos+'</span></div>'; }).join('')
+      return '<div class="rk'+(ehMeu(r[idCol])?' eu':'')+(modo === 'promotor' && podeExtrato(r[idCol]) ? ' rk-click" role="button" tabindex="0" data-extrato="'+r[idCol]+'" title="Ver como ganhou os pontos' : '')+'"><span class="pos">'+r.posicao+'º</span>'+(modo==='promotor'?avatar({nome:e.nome,foto_url:e.foto_url}):'<span class="av" style="background:'+esc(e.cor)+';color:#fff">'+esc(e.tag)+'</span>')+'<div style="min-width:0"><b>'+esc(e.nome)+'</b><p class="meta">'+esc(e.sub)+' · volta '+r.volta+', casa '+r.casa_na_volta+'</p></div><span class="pts">'+r.pontos+'</span></div>'; }).join('')
       || '<div class="empty">Ninguém participa desta corrida ainda.</div>';
     $('#k-prem').innerHTML = casasP.slice().sort((a, b) => a.casa - b.casa).map(x => {
       const pr = premios.find(p => p.id === x.premio_id) || { nome: '?', tipo: 'prata' };

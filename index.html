@@ -144,7 +144,14 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;paddi
 .mapa.circuito .tk .nm{display:flex;align-items:center;gap:5px;position:absolute;left:14px;top:calc(-30px - var(--st,0) * 22px);white-space:nowrap;pointer-events:auto;background:rgba(10,14,20,.88);color:#fff;font:600 11px var(--font-body);padding:2px 8px 2px 2px;border-radius:6px;box-shadow:inset 3px 0 0 var(--rc,#888),0 4px 12px rgba(0,0,0,.45)}
 .mapa.circuito .tk .nm b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:var(--rc,#888);color:#fff;font:800 11px var(--font-display)}
 .mapa.circuito .po{background:rgba(255,255,255,.6)}
-.k-tv{background:#0d1117;color:#e9edf2;border:1px solid rgba(255,255,255,.06)}
+.rk-click{cursor:pointer;border-radius:8px}.rk-click:hover{background:rgba(255,255,255,.04)}.rk-click:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tk[data-extrato] .disc,.tk[data-extrato] .nm{cursor:pointer}
+.ex-ov{position:fixed;inset:0;z-index:100;background:rgba(5,8,12,.55);display:grid;place-items:center;padding:16px}
+.ex-box{background:var(--surface);color:var(--ink);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.4);width:min(760px,100%);max-height:90vh;overflow:auto;padding:20px}
+.ex-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ex-top h2{margin:0}
+.ex-tot{font-size:15px;margin:10px 0}.ex-tot b{font:800 28px var(--font-display);color:var(--accent)}
+.ex-res{width:100%;border-collapse:collapse;font-size:13px}.ex-res th,.ex-res td{padding:6px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top}.ex-res thead th{border-top:0;color:var(--muted);font-weight:600}
+.ex-f{margin-top:8px;padding:12px;background:var(--surface-2);border-radius:12px}.ex-lis .item{grid-template-columns:minmax(0,1fr) auto}.ex-lis .ex-form{grid-column:1/-1}color:#e9edf2;border:1px solid rgba(255,255,255,.06)}
 .k-tv h2{color:#fff;letter-spacing:.04em;text-transform:uppercase;font-size:14px}
 .k-tv .rk{border-top-color:rgba(255,255,255,.07);grid-template-columns:30px 4px minmax(0,1fr) auto;padding:8px 0}
 .k-tv .rk .pos{display:grid;place-items:center;height:28px;border-radius:6px;background:var(--rc,#333);color:#fff;font-size:14px}
@@ -722,6 +729,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.53.0', '2026-12-14', 'Corrida: clicar no nome na classificação (ou no participante na pista) abre o extrato de pontos, com quanto cada tipo de lançamento rendeu, a regra usada e a lista de lançamentos (dia e hora). Dá para corrigir ou excluir um lançamento ali mesmo, com motivo.'],
     ['1.52.1', '2026-12-14', 'Prêmios: nova tabela Prêmios por cargo, com uma coluna por campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção) e uma linha por casa premiada, para preencher o valor em reais de cada uma de uma vez.'],
     ['1.52.0', '2026-12-14', 'Prêmios com valor em reais: na campanha, cada casa premiada ganhou o campo Valor (R$), mostrado na pista, na lista de prêmios e no aviso de quem ganhou. Corrida com visual novo: pista de corrida de verdade vista de cima (com luzes de Natal), cada participante com a posição e o nome andando pelo circuito, prêmios marcados ao longo da pista e a classificação ao lado, no estilo transmissão de TV.'],
     ['1.51.0', '2026-12-14', 'Corrida: uma aba para cada campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção). Basta clicar para ver as posições de cada uma; as encerradas ficam no seletor ao lado. Cada pessoa vê só a campanha de que participa; a gerente vê todas.'],
@@ -1515,6 +1523,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   }
   function kToken(id, e){
     const el = document.createElement('div'); el.className = 'tk'; el.dataset.id = id;
+    if (K.modo === 'promotor' && podeExtrato(id)) el.dataset.extrato = id;
     el.innerHTML = '<span class="nm" style="--rc:'+esc(e.cor)+'"><b></b>'+esc(String(e.nome || '').trim().split(/\s+/)[0])+'</span><span class="sombra"></span>'+(e.foto_url ? '<img class="disc" style="--rc:'+esc(e.cor)+'" src="'+esc(e.foto_url)+'" alt="'+esc(e.nome)+'" title="'+esc(e.nome)+'">' : '<span class="disc" style="--rc:'+esc(e.cor)+'" title="'+esc(e.nome)+'">'+esc(e.tag)+'</span>');
     return el;
   }
@@ -1548,6 +1557,81 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const ini = Math.max(p0, p1 - 12);
     t.tile = tileDe(ini, N); kColocar(t, K.geo.pt(t.tile), 0);
     for (let q = ini + 1; q <= p1; q++){ t.tile = tileDe(q, N); await kPular(t, K.geo.pt(t.tile), 300); }
+  }
+  /* Extrato de pontos: clicar no nome na classificação (ou no carrinho) mostra o que a pessoa lançou na campanha, quanto cada coisa deu e permite corrigir ou cancelar. */
+  document.addEventListener('click', e => { const b = e.target.closest('[data-extrato]'); if (b && $('#k-rank')) extratoAbrir(Number(b.dataset.extrato)); });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-extrato]')){ e.preventDefault(); extratoAbrir(Number(e.target.dataset.extrato)); } });
+  const podeExtrato = id => !!eu && (eu.papel === 'gestor' || eu.papel === 'gerente' || eu.id === id);
+  const ptsRegra = (r, qtd, valor, div, dias) => {
+    if (r.modo === 'faixa') return (dias || []).reduce((t, v) => t + (r.faixas || []).reduce((m, f) => v > Number(f.acima) ? Math.max(m, Number(f.pontos)) : m, 0), 0);
+    if (r.div_passo != null && div) return Math.floor(qtd / Number(r.div_passo)) * r.div_pontos;
+    if (r.modo === 'ocorrencia') return Math.round(qtd * r.pontos);
+    if (r.modo === 'quantidade') return Math.floor(qtd / Number(r.passo)) * r.pontos;
+    return Math.floor(valor / Number(r.passo)) * r.pontos; };
+  const regraTxt = r => r.modo === 'faixa' ? (r.faixas || []).map(f => 'acima de '+brl(f.acima)+' = '+f.pontos).join(' · ')+' (por dia)'
+    : r.modo === 'ocorrencia' ? r.pontos+' por unidade' : r.modo === 'quantidade' ? r.pontos+' a cada '+Number(r.passo) : r.pontos+' a cada '+brl(r.passo);
+  async function extratoAbrir(uid){
+    const c = K.camp; if (!c) return;
+    const e = (K.ents || {})[uid] || { nome: '#'+uid };
+    let ov = $('#ex-ov'); if (ov) ov.remove();
+    ov = document.createElement('div'); ov.id = 'ex-ov'; ov.className = 'ex-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Pontos de '+e.nome);
+    ov.innerHTML = '<div class="ex-box"><div class="ex-top"><div><h2>'+esc(e.nome)+'</h2><p class="meta">'+esc(c.nome)+'</p></div><button type="button" class="btn ghost sm" data-exf>Fechar</button></div><div id="ex-corpo"><p class="sub">Carregando...</p></div></div>';
+    document.body.appendChild(ov);
+    const fecha = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
+    const esc_ = ev => { if (ev.key === 'Escape') fecha(); };
+    document.addEventListener('keydown', esc_);
+    ov.addEventListener('click', ev => { if (ev.target === ov || ev.target.closest('[data-exf]')) fecha(); });
+    await extratoCarregar(uid, ov);
+  }
+  async function extratoCarregar(uid, ov){
+    const c = K.camp, corpo = $('#ex-corpo', ov);
+    const rs = await Promise.all([
+      sb.from('lancamento_campanhas').select('status, motivo_cancelamento, lancamentos!inner(id, promotor_id, clinica_id, tipo_id, quantidade, valor, data_ref, criado_em, criado_por)').eq('campanha_id', c.id).eq('lancamentos.promotor_id', uid),
+      sb.from('regras_pontuacao').select('*').eq('campanha_id', c.id), sb.from('tipos_lancamento').select('id, nome, usa_valor'),
+      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('usuarios').select('id, nome, papel, cargo, cargos_extra').eq('id', uid)]);
+    const er = rs.find(r => r.error); if (er){ corpo.innerHTML = '<div class="err">'+esc(msgErro(er.error))+'</div>'; return; }
+    const ls = rs[0].data.map(x => Object.assign({ status: x.status, motivo_cancelamento: x.motivo_cancelamento }, x.lancamentos)).sort((a, b) => a.data_ref < b.data_ref ? 1 : a.data_ref > b.data_ref ? -1 : b.id - a.id);
+    const regras = rs[1].data, tipos = rs[2].data, autos = rs[3].data, u = rs[4].data[0] || {};
+    const div = u.papel === 'gerente' || /^divulgador/i.test(u.cargo || '') || (u.cargos_extra || []).some(x => /divulgador/i.test(x));
+    const tn = id => (tipos.find(t => t.id === id) || {}).nome || 'Tipo #'+id;
+    // resumo por tipo
+    const linhas = regras.map(r => { const v = ls.filter(l => l.status === 'valido' && l.tipo_id === r.tipo_id), qtd = v.reduce((t, l) => t + Number(l.quantidade), 0), val = v.reduce((t, l) => t + Number(l.valor || 0), 0);
+      const dias = {}; v.forEach(l => { dias[l.data_ref] = (dias[l.data_ref] || 0) + Number(l.valor || 0); });
+      const nome = tn(r.tipo_id), auto = /automático/.test(nome); let q = qtd, pts;
+      if (auto){ const a = autos.find(x => (x.tipo === 'visitas') === /visitas/i.test(nome)); q = a ? Number(a.qtd) : 0; pts = Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
+      else pts = ptsRegra(r, qtd, val, div, Object.values(dias));
+      if (!auto && !v.length) return null;
+      return { nome, regra: regraTxt(r)+(r.div_passo != null && div ? ' (divulgador/gerente: '+r.div_pontos+' a cada '+Number(r.div_passo)+')' : ''), qtd: q, val, pts, usaValor: (tipos.find(t => t.id === r.tipo_id) || {}).usa_valor, auto }; }).filter(Boolean);
+    const total = linhas.reduce((t, x) => t + x.pts, 0);
+    corpo.innerHTML = '<div class="ex-tot"><b>'+total+'</b> casas'+(c.voltas_max && total > c.voltas_max * c.casas ? ' <span class="meta">(limite da campanha: '+(c.voltas_max * c.casas)+')</span>' : '')+'</div>'
+      + '<table class="ex-res"><thead><tr><th>O quê</th><th>Lançado</th><th>Regra</th><th style="text-align:right">Casas</th></tr></thead><tbody>'
+      + (linhas.map(x => '<tr><td>'+esc(x.nome)+'</td><td>'+(x.usaValor ? brl(x.val) : Number(x.qtd).toLocaleString('pt-BR'))+'</td><td class="meta">'+esc(x.regra)+'</td><td style="text-align:right"><b>'+x.pts+'</b></td></tr>').join('') || '<tr><td colspan="4" class="meta">Nada lançado ainda.</td></tr>')+'</tbody></table>'
+      + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir.</p>' : '')
+      + '<h3 style="margin:16px 0 6px">Lançamentos</h3><ul class="items ex-lis">'
+      + (ls.map(l => '<li class="item" data-exl="'+l.id+'"><div><b>'+esc(tn(l.tipo_id))+'</b> · '+(l.valor != null ? brl(l.valor) : 'qtd '+Number(l.quantidade))+(l.status !== 'valido' ? ' <span class="chip off">cancelado</span>' : '')
+        + '<div class="meta">Dia '+dBR(l.data_ref)+' · lançado em '+new Date(l.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })+(l.status !== 'valido' && l.motivo_cancelamento ? ' · motivo: '+esc(l.motivo_cancelamento) : '')+'</div></div>'
+        + (l.status === 'valido' && eu && eu.papel !== 'promotor' ? '<div class="btns"><button type="button" class="btn ghost sm" data-exa="ed" data-id="'+l.id+'">Corrigir</button><button type="button" class="btn ghost sm" data-exa="ca" data-id="'+l.id+'">Excluir</button></div>' : '')+'<div class="ex-form" data-exform="'+l.id+'"></div></li>').join('') || '<li class="empty">Nenhum lançamento nesta campanha.</li>')+'</ul>';
+    $$('[data-exa]', corpo).forEach(b => b.addEventListener('click', () => {
+      const id = Number(b.dataset.id), l = ls.find(x => x.id === id), t = tipos.find(x => x.id === l.tipo_id) || {}, f = $('[data-exform="'+id+'"]', corpo);
+      $$('.ex-form', corpo).forEach(x => { if (x !== f) x.innerHTML = ''; });
+      f.innerHTML = b.dataset.exa === 'ed'
+        ? '<div class="form ex-f"><div class="g2"><label class="field">Quantidade<input data-q type="number" step="any" min="0.01" value="'+Number(l.quantidade)+'"></label>'+(t.usa_valor ? '<label class="field">Valor (R$)<input data-v type="number" step="0.01" min="0.01" value="'+(l.valor != null ? Number(l.valor) : '')+'"></label>' : '')+'</div><label class="field">Motivo da correção<input data-m type="text" autocomplete="off" placeholder="Ex.: digitei o valor errado"></label><div class="err" data-e role="alert"></div><div class="btns"><button type="button" class="btn sm" data-ok="ed">Salvar correção</button></div></div>'
+        : '<div class="form ex-f"><p class="meta">O lançamento sai desta campanha (fica registrado como cancelado, com o motivo).</p><label class="field">Motivo<input data-m type="text" autocomplete="off" placeholder="Ex.: lançado em duplicidade"></label><div class="err" data-e role="alert"></div><div class="btns"><button type="button" class="btn sm" data-ok="ca">Confirmar exclusão</button></div></div>';
+      const m = $('[data-m]', f); if (m) m.focus();
+      $('[data-ok]', f).addEventListener('click', async ev => {
+        const ok = ev.currentTarget, motivo = $('[data-m]', f).value.trim(), err = $('[data-e]', f);
+        if (motivo.length < 3){ err.textContent = 'Informe o motivo (mínimo 3 letras).'; return; }
+        ok.disabled = true; let r;
+        if (ok.dataset.ok === 'ed'){ const q = num($('[data-q]', f).value), vv = $('[data-v]', f) ? ($('[data-v]', f).value === '' ? null : num($('[data-v]', f).value)) : null;
+          if (!(q > 0)){ ok.disabled = false; err.textContent = 'A quantidade precisa ser maior que zero.'; return; }
+          r = await sb.rpc('editar_lancamento', { p_id: id, p_quantidade: q, p_valor: vv, p_motivo: motivo }); }
+        else r = await sb.rpc('cancelar_lancamento', { p_id: id, p_motivo: motivo, p_campanha: c.id });
+        ok.disabled = false;
+        if (r.error){ err.textContent = rpcMsg(r.error); return; }
+        toast(ok.dataset.ok === 'ed' ? 'Lançamento corrigido.' : 'Lançamento excluído desta campanha.');
+        await extratoCarregar(uid, ov); K.key = ''; corridaAtualizar();
+      });
+    }));
   }
   const PALETA = ['#e10600','#ff8700','#00a6ff','#34c759','#af52de','#ffd60a','#ff375f','#5ac8fa','#a2845e','#8e8e93'];
   const pesAv = (u, t) => u.foto_url ? '<img src="'+esc(u.foto_url)+'" alt="Foto de '+esc(u.nome)+'" title="'+esc(u.nome)+'" style="width:'+t+'px;height:'+t+'px;border-radius:50%;object-fit:cover;flex:none">' : '<span aria-hidden="true" title="'+esc(u.nome)+'" style="width:'+t+'px;height:'+t+'px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--line);color:var(--muted);font-weight:700;font-size:'+Math.round(t*.36)+'px">'+esc(iniciais(u.nome))+'</span>';
@@ -1659,9 +1743,9 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     K.prev = {}; rank.forEach(r => { K.prev[r[idCol]] = r.pontos; const t = K.tokens[r[idCol]], b = t && t.el.querySelector('.nm b'); if (b) b.textContent = r.posicao; if (t) t.el.style.zIndex = 50 - Math.min(r.posicao, 45); });
 
     // classificação
-    const lider = rank.length ? rank[0].pontos : 0;
+    const lider = rank.length ? rank[0].pontos : 0; K.ents = ents; K.camp = c;
     $('#k-rank').innerHTML = rank.map(r => { const e = ents[r[idCol]]; const fim = c.voltas_max && r.pontos >= c.voltas_max * N;
-      return '<div class="rk"><span class="pos" style="--rc:'+esc(e.cor)+'">'+r.posicao+'</span><span class="dot" style="background:'+esc(e.cor)+'"></span><div><b>'+esc(e.nome)+'</b><p class="meta">'+esc(e.sub)+' · volta '+r.volta+', casa '+r.casa_na_volta+(fim?' · terminou':'')+'</p></div><span class="pts">'+r.pontos+' <span class="meta">pts</span>'+(r.pontos < lider ? '<small class="gap">−'+(lider - r.pontos)+'</small>' : '')+'</span></div>'; }).join('')
+      return '<div class="rk'+(modo === 'promotor' && podeExtrato(r[idCol]) ? ' rk-click" role="button" tabindex="0" data-extrato="'+r[idCol]+'" title="Ver como ganhou os pontos' : '')+'"><span class="pos" style="--rc:'+esc(e.cor)+'">'+r.posicao+'</span><span class="dot" style="background:'+esc(e.cor)+'"></span><div><b>'+esc(e.nome)+'</b><p class="meta">'+esc(e.sub)+' · volta '+r.volta+', casa '+r.casa_na_volta+(fim?' · terminou':'')+'</p></div><span class="pts">'+r.pontos+' <span class="meta">pts</span>'+(r.pontos < lider ? '<small class="gap">−'+(lider - r.pontos)+'</small>' : '')+'</span></div>'; }).join('')
       || '<div class="empty">Ninguém participa desta campanha ainda.</div>';
 
     // prêmios
