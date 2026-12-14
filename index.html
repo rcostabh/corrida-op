@@ -729,6 +729,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.53.1', '2026-12-14', 'Cadastro de pessoas: com o cargo Recepção, o campo "Também atua como" some (recepcionista é só recepcionista). A mensagem de erro do formulário some assim que algum campo é corrigido.'],
     ['1.53.0', '2026-12-14', 'Corrida: clicar no nome na classificação (ou no participante na pista) abre o extrato de pontos, com quanto cada tipo de lançamento rendeu, a regra usada e a lista de lançamentos (dia e hora). Dá para corrigir ou excluir um lançamento ali mesmo, com motivo.'],
     ['1.52.1', '2026-12-14', 'Prêmios: nova tabela Prêmios por cargo, com uma coluna por campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção) e uma linha por casa premiada, para preencher o valor em reais de cada uma de uma vez.'],
     ['1.52.0', '2026-12-14', 'Prêmios com valor em reais: na campanha, cada casa premiada ganhou o campo Valor (R$), mostrado na pista, na lista de prêmios e no aviso de quem ganhou. Corrida com visual novo: pista de corrida de verdade vista de cima (com luzes de Natal), cada participante com a posição e o nome andando pelo circuito, prêmios marcados ao longo da pista e a classificação ao lado, no estilo transmissão de TV.'],
@@ -1112,7 +1113,10 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       if (r.erro){ $('#p-err').textContent = r.erro; return; }
       toast('Convite enviado para '+em+'.'); pessoasCarregar();
     });
-    const extraSync = () => { const c = $('#p-cargo').value; $$('#p-extra label').forEach(l => { const igual = l.dataset.xg === c; l.hidden = igual; if (igual) l.querySelector('input').checked = false; }); dclSync(); };
+    const extraSync = () => { const c = $('#p-cargo').value; $$('#p-extra label').forEach(l => { const igual = l.dataset.xg === c; l.hidden = igual; if (igual) l.querySelector('input').checked = false; });
+      // Recepção é só recepção: esconde "Também atua como" e desmarca o que estiver marcado.
+      const rec = papelForm === 'promotor' && c === 'Recepção'; if ($('#w-extra')){ $('#w-extra').hidden = rec || !(papelForm === 'promotor' || papelForm === 'gerente'); if (rec) $$('#p-extra input').forEach(i => { i.checked = false; }); }
+      dclSync(); };
     const dclSync = () => { const w = $('#w-dcl'); if (!w) return; const ex = $$('#p-extra input:checked').some(i => i.dataset.x === 'Divulgador'), ok = (papelForm === 'promotor' && ($('#p-cargo').value === 'Divulgador' || ex)) || (papelForm === 'gerente' && ex); w.hidden = !ok; if (!ok) $('#p-dcl').checked = false; };
     const outrasSync = () => {
       const w = $('#w-outras'); if (!w) return;
@@ -1122,6 +1126,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       $$('#p-outras label').forEach(l => { const igual = l.dataset.oc === prim; l.hidden = igual; if (igual) l.querySelector('input').checked = false; });
     };
     $('#p-cargo').addEventListener('change', () => { extraSync(); outrasSync(); });
+    { const pf = $('#p-cargo').form; if (pf) ['input', 'change'].forEach(ev => pf.addEventListener(ev, () => { $('#p-err').textContent = ''; })); }
     $('#p-extra').addEventListener('change', () => { dclSync(); outrasSync(); }); $('#p-clin').addEventListener('change', outrasSync);
     extraSync(); outrasSync();
     const pessoasDesenharExtra = () => {
