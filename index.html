@@ -689,6 +689,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.50.0', '2026-12-14', 'Novo cargo Recepção. A gerente cadastra as recepcionistas em Pessoas, escolhendo o cargo Recepção (ou marcando como cargo extra). No lançamento diário elas aparecem num grupo próprio e as visitas entram junto com as dos promotores (meta 30%); também aparecem no ranking e nas mensagens automáticas.'],
     ['1.49.1', '2026-12-11', 'Correção: o site parou de abrir depois da 1.49.0 por um erro na ordem do código da agenda. Voltou ao normal.'],
     ['1.49.0', '2026-12-10', 'Agenda das teles: a venda tem data própria. Quando o paciente visita, não fecha e volta dias depois, a visita fica no dia em que ele esteve e a venda entra no dia em que foi lançada (Fechou depois, escolhendo a data, que vem com hoje). Vendas, fontes, NUV, Tele BH, projeção e o Excel contam pela data da venda; visitas e agendamentos, pela data da visita.'],
     ['1.48.0', '2026-12-10', 'Agenda das teles: novos quadros Vendas de lead, Vendas de indicação e Vendas de repique, com a porcentagem sobre as vendas. Clicar num deles lista essas vendas embaixo, prontas para exportar. A lista ganhou o filtro Fonte da venda.'],
@@ -949,7 +950,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
 
   /* ---------- pessoas (gerentes e promotores) ---------- */
   let pessoas = [], vincs = [], clin = [], papelForm = 'promotor';
-  const CARGOS = ['Promotor','Tele BH','Tele interno','Divulgador','Promotor de teste'];
+  const CARGOS = ['Promotor','Tele BH','Tele interno','Divulgador','Promotor de teste','Recepção'];
   /* divulgação de clínico: linha extra na planilha (cargo guardado em cargos_extra), do mesmo grupo dos Divulgadores */
   const DIV_CLIN = 'Divulgador clínico', ehDiv = c => c === 'Divulgador' || c === DIV_CLIN;
   const soDigitos = v => String(v||'').replace(/\D/g,'');
@@ -2025,15 +2026,15 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   /* ---------- planilha diária: lançamento do dia e planilha do mês ---------- */
   const PD = { clinicas: [], clin: null, ano: 0, mes: 0, inativos: true, data: '', tk: 0, pessoas: [], r: {}, corr: {}, existe: false, testeMes: false };
   const TESTE = 'Promotor de teste';
-  const PD_META = { 'Promotor': 30, 'Tele BH': 45, 'Tele interno': 45, 'Promotor de teste': 30 };
+  const PD_META = { 'Promotor': 30, 'Recepção': 30, 'Tele BH': 45, 'Tele interno': 45, 'Promotor de teste': 30 };
   /* Fontes de visita (Luminoso, Indicação, Prospecta...) não são pessoas: existem em todas as clínicas e vêm do cadastro canais_visita (lançadas em planilha_canal) */
   let CANAIS = [];   // [{ id, nome, meta, ativo }]
   async function canaisCarrega(){ const r = await sb.from('canais_visita').select('*').order('ordem').order('nome'); if (r.error) return r.error; CANAIS = r.data; return null; }
   const canalChave = c => 'can_'+c.id;
   const metaDe = cg => PD_META[cg] != null ? PD_META[cg] : ((CANAIS.find(c => c.nome === cg) || {}).meta != null ? Number(CANAIS.find(c => c.nome === cg).meta) : 30);
-  const ordemGrupos = () => ['Promotor', 'Tele BH', 'Tele interno'].concat(CANAIS.map(c => c.nome));
+  const ordemGrupos = () => ['Promotor', 'Recepção', 'Tele BH', 'Tele interno'].concat(CANAIS.map(c => c.nome));
   const pdCanais = rows => { const m = {}; (rows || []).forEach(x => { m[x.canal] = x; }); return CANAIS.filter(c => c.ativo || m[c.nome]).map(c => ({ id: canalChave(c), nome: c.nome, cargo: c.nome, canal: c.nome, ativo: true, u: null, rc: '', _r: m[c.nome] })); };
-  const PD_ROT = { 'Promotor': 'Promotores', 'Tele BH': 'Tele BH', 'Tele interno': 'Tele interno', 'Divulgador': 'Divulgadores' };
+  const PD_ROT = { 'Promotor': 'Promotores', 'Recepção': 'Recepção', 'Tele BH': 'Tele BH', 'Tele interno': 'Tele interno', 'Divulgador': 'Divulgadores' };
   /* uma pessoa com mais de um cargo aparece em uma linha por cargo: a principal (id numérico) e uma por cargo extra (id "N_cX") */
   const pdChave = (uid, cargo) => cargo ? uid+'_c'+CARGOS.concat([DIV_CLIN]).indexOf(cargo) : uid;
   async function pdExtras(){ const r = await sb.from('usuarios').select('id,cargos_extra').in('papel', ['promotor', 'gerente']); const m = {}; (r.data || []).forEach(u => { if ((u.cargos_extra || []).length) m[u.id] = u.cargos_extra; }); return m; }
@@ -2113,7 +2114,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     pes.forEach(p => { if (ehDiv(p.cargo)) p.nome = p.nome.replace(/ \((orto|clínico)\)$/, ''); });   /* os grupos já dizem se é início ou clínico */
     const div = pes.filter(p => p.cargo === 'Divulgador'), divC = pes.filter(p => p.cargo === DIV_CLIN), ou = pes.filter(p => !ehDiv(p.cargo));
     const ids = a => a.map(p => p.id), idsC = c => ids(pes.filter(p => p.cargo === c));
-    const tdiv = pdSoma(ids(div), M, n), rua = pdSoma(idsC('Promotor').concat(idsC(TESTE), pes.filter(p => p.canal).map(p => p.id)), M, n), tele = pdSoma(idsC('Tele BH').concat(idsC('Tele interno')), M, n), todos = pdSoma(ids(ou), M, n);
+    const tdiv = pdSoma(ids(div), M, n), rua = pdSoma(idsC('Promotor').concat(idsC('Recepção'), idsC(TESTE), pes.filter(p => p.canal).map(p => p.id)), M, n), tele = pdSoma(idsC('Tele BH').concat(idsC('Tele interno')), M, n), todos = pdSoma(ids(ou), M, n);
     const mdiv = pdMetaDiv(pes, M, ids(div), n), rp = pdPct(rua.v, rua.s), tp = pdPct(tele.v, tele.s);
     const cards = [['Eficiência da clínica', pdPct(todos.v, todos.s), mdiv, todos], ['Promotores, teste e fontes de visita', rp, 30, rua], ['Teles (BH e interno)', tp, 45, tele], ['Divulgadores (início)', pdPct(tdiv.v, tdiv.s), mdiv, tdiv]];
     const tcl = pdSoma(ids(divC), M, n);
@@ -2231,7 +2232,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     $('#area').innerHTML = '<div class="pd-card" style="padding:16px 18px"><div class="pd-bar"><div><h2 style="margin:0">Lançamento diário</h2><p class="sub" style="margin:2px 0 0">'+esc(nomeDia)+(PD.existe ? ' · já lançado' : '')+'</p></div>'
       + '<div class="grp">'+pdSelClin()+'<div class="pd-mes"><button type="button" id="pd-dant" aria-label="Dia anterior">‹</button><input type="date" id="pd-data" value="'+esc(PD.data)+'" max="'+hj+'"'+' style="min-height:34px;padding:4px 8px"><button type="button" id="pd-dprox" aria-label="Próximo dia">›</button></div></div></div>'
       + (PD.pessoas.length ? '<div class="pd-lan" style="margin-top:14px"><div class="pd-card pd-box"><h2>Promotores e teles</h2>'+cab(true)
-        + ['Promotor', 'Tele BH', 'Tele interno', TESTE].map(cg => { const a = ou.filter(p => p.cargo === cg); return a.length ? '<div class="pd-row g">'+(PD_ROT[cg] || 'Promotores de teste')+'</div>'+a.map(p => pdLinha(p, true)).join('') : ''; }).join('')
+        + ['Promotor', 'Recepção', 'Tele BH', 'Tele interno', TESTE].map(cg => { const a = ou.filter(p => p.cargo === cg); return a.length ? '<div class="pd-row g">'+(PD_ROT[cg] || 'Promotores de teste')+'</div>'+a.map(p => pdLinha(p, true)).join('') : ''; }).join('')
           + '<div class="pd-row g">Visitas sem promotor</div>'+ou.filter(p => p.canal).map(p => pdLinha(p, true)).join('')
           +'<p class="sub" style="margin:10px 0 0">Tab ou Enter passa para o próximo campo; setas ↑ ↓ descem e sobem na mesma coluna. Não achou alguém? A pessoa precisa atuar nesta clínica desde este dia (Cadastros › Pessoas › "Atua na clínica desde").</p></div>'
         + '<div class="pd-card pd-box"><h2>Divulgadores</h2><p class="sub" style="margin:0 0 6px">Quem atendeu as visitas. A soma deve ser igual à dos promotores e teles. Se não for, o dia fica marcado com !, mas pode ser salvo e corrigido depois.</p>'+cab(false)+(div.map(p => pdLinha(p, false)).join('') || '<div class="empty">Nenhum divulgador cadastrado nesta clínica.</div>')+'</div></div>'
@@ -2283,7 +2284,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
 
   /* ---------- ranking de vendas (vem da planilha diária) ---------- */
   const RK = { de: '', ate: '', per: 'mes', clin: '', teste: false, tk: 0, aba: 'prom' };
-  const RK_CARGOS = ['Promotor', 'Tele BH', 'Tele interno'];
+  const RK_CARGOS = ['Promotor', 'Recepção', 'Tele BH', 'Tele interno'];
   const rkIso = d => d.toLocaleDateString('sv-SE');
   function rkPeriodo(k){
     const h = new Date(hoje()+'T12:00:00'), d = new Date(h);
@@ -2393,7 +2394,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
 
 
   /* ---------- mensagens push (enviar agora e programar) ---------- */
-  const MP_CARGOS = ['Promotor', 'Tele BH', 'Tele interno', 'Divulgador', 'Promotor de teste', 'Gerente'];
+  const MP_CARGOS = ['Promotor', 'Recepção', 'Tele BH', 'Tele interno', 'Divulgador', 'Promotor de teste', 'Gerente'];
   const MP_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const MP_VARS = [['{nome}', 'Nome'], ['{visitas_ontem}', 'Visitas de ontem'], ['{vendas_ontem}', 'Vendas de ontem'], ['{vendas_semana}', 'Vendas 7 dias'], ['{visitas_mes}', 'Visitas do mês'], ['{vendas_mes}', 'Vendas do mês'], ['{fechamento_mes}', '% do mês'], ['{projecao}', 'Projeção do mês'], ['{falta_manter}', 'Falta p/ manter'], ['{falta_subir}', 'Falta p/ subir'], ['{situacao}', 'Situação (desce/mantém/sobe)']];
   const MP_MODELO = { titulo: 'Bom dia, {nome}! Seu resultado até ontem', texto: 'Ontem: {visitas_ontem} visitas e {vendas_ontem} vendas. Últimos 7 dias: {vendas_semana} vendas. No mês: {vendas_mes} vendas em {visitas_mes} visitas. Projeção do mês: {projecao} vendas. {situacao}' };
