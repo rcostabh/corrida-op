@@ -689,7 +689,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
-    ['1.50.0', '2026-12-14', 'Novo cargo Recepção. A gerente cadastra as recepcionistas em Pessoas, escolhendo o cargo Recepção (ou marcando como cargo extra). No lançamento diário elas aparecem num grupo próprio e as visitas entram junto com as dos promotores (meta 30%); também aparecem no ranking e nas mensagens automáticas.'],
+    ['1.50.0', '2026-12-14', 'Corrida: novo jeito de pontuar Por faixa de valor no dia (ex.: venda total do dia acima de R$ 1.000 vale 1 casa, acima de R$ 2.000 vale 3, acima de R$ 3.000 vale 5), configurável na campanha. Novo cargo Recepção. A gerente cadastra as recepcionistas em Pessoas, escolhendo o cargo Recepção (ou marcando como cargo extra). No lançamento diário elas aparecem num grupo próprio e as visitas entram junto com as dos promotores (meta 30%); também aparecem no ranking e nas mensagens automáticas.'],
     ['1.49.1', '2026-12-11', 'Correção: o site parou de abrir depois da 1.49.0 por um erro na ordem do código da agenda. Voltou ao normal.'],
     ['1.49.0', '2026-12-10', 'Agenda das teles: a venda tem data própria. Quando o paciente visita, não fecha e volta dias depois, a visita fica no dia em que ele esteve e a venda entra no dia em que foi lançada (Fechou depois, escolhendo a data, que vem com hoje). Vendas, fontes, NUV, Tele BH, projeção e o Excel contam pela data da venda; visitas e agendamentos, pela data da visita.'],
     ['1.48.0', '2026-12-10', 'Agenda das teles: novos quadros Vendas de lead, Vendas de indicação e Vendas de repique, com a porcentagem sobre as vendas. Clicar num deles lista essas vendas embaixo, prontas para exportar. A lista ganhou o filtro Fonte da venda.'],
@@ -1193,7 +1193,10 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   }
   const dBR = d => d ? d.split('-').reverse().join('/') : '';
   const statusCamp = c => { const h = hoje(); return h < c.inicio ? ['Agendada',''] : h > c.fim ? ['Encerrada','off'] : ['Ativa','ok']; };
-  const MODOS = { ocorrencia: 'Cada lançamento', quantidade: 'A cada N unidades', valor: 'A cada N reais' };
+  const MODOS = { ocorrencia: 'Cada lançamento', quantidade: 'A cada N unidades', valor: 'A cada N reais', faixa: 'Por faixa de valor no dia' };
+  // faixas: [{acima, pontos}] <-> texto "1000:1, 2000:3, 3000:5"
+  const faixasTxt = f => (Array.isArray(f) ? f : []).map(x => x.acima+':'+x.pontos).join(', ');
+  const faixasLer = t => { const a = String(t || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).map(x => { const m = x.replace(/R\$|\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').split(':'); return { acima: Number(String(m[0]).replace(',', '.')), pontos: Number(m[1]) }; }); return a.length && a.every(x => x.acima >= 0 && Number.isInteger(x.pontos) && x.pontos >= 0) ? a.sort((x, y) => x.acima - y.acima) : null; };
 
   async function campanhasCarregar(){
     $$('#nav button[data-r]').forEach(b => b.setAttribute('aria-current', b.dataset.r === recurso ? 'page' : 'false'));
@@ -1235,7 +1238,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       voltas: c ? c.voltas_max !== 1 : true, limite: c && c.voltas_max > 1 ? c.voltas_max : '', confirma: false,
       clinicas: new Set(C.cc.filter(x => x.campanha_id === id).map(x => x.clinica_id)),
       promotores: new Set(C.cp.filter(x => x.campanha_id === id).map(x => x.usuario_id)),
-      regras: Object.fromEntries(C.rg.filter(r => r.campanha_id === id).map(r => [r.tipo_id, { modo: r.modo, passo: Number(r.passo), pontos: r.pontos, dpasso: r.div_passo == null ? '' : Number(r.div_passo), dpts: r.div_pontos == null ? '' : r.div_pontos }])),
+      regras: Object.fromEntries(C.rg.filter(r => r.campanha_id === id).map(r => [r.tipo_id, { modo: r.modo, passo: Number(r.passo), pontos: r.pontos, dpasso: r.div_passo == null ? '' : Number(r.div_passo), dpts: r.div_pontos == null ? '' : r.div_pontos, faixas: faixasTxt(r.faixas) }])),
       premios: C.cs.filter(x => x.campanha_id === id).map(x => ({ casa: x.casa, premio_id: x.premio_id, para: x.para })) };
   }
 
@@ -1248,7 +1251,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     ed.regras = {};
     $$('.rrow[data-tipo]').forEach(r => {
       if (!$('.r-on', r).checked) return;
-      ed.regras[r.dataset.tipo] = { modo: $('.r-modo', r).value, passo: $('.r-passo', r).value, pontos: $('.r-pts', r).value, dpasso: $('.r-dpasso', r).value, dpts: $('.r-dpts', r).value };
+      ed.regras[r.dataset.tipo] = { modo: $('.r-modo', r).value, passo: $('.r-passo', r).value, pontos: $('.r-pts', r).value, dpasso: $('.r-dpasso', r).value, dpts: $('.r-dpts', r).value, faixas: ($('.r-fx', r) || {}).value || '' };
     });
     ed.premios = $$('.prow').map(r => ({ casa: $('.p-casa', r).value, premio_id: Number($('.p-premio', r).value) || null, para: $('.p-para', r).value }));
   }
@@ -1275,9 +1278,10 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       + '<div class="sec"><div class="top"><div><h2>4. Pontuação</h2><p class="sub" style="margin:0">Marque o que esta campanha aceita. 1 ponto = 1 casa. O que não estiver marcado não pode ser lançado nela.</p></div><button class="btn ghost sm" type="button" id="e-padrao">Usar pontuação padrão</button></div>'
       + tiposVis.map(t => { const r = ed.regras[t.id]; const m = r ? r.modo : 'ocorrencia';
           return '<div class="rrow'+(r?'':' off')+'" data-tipo="'+t.id+'"><label class="chk"><input class="r-on" type="checkbox"'+(r?' checked':'')+'><span>'+esc(t.nome)+'</span></label>'
-          + '<select class="r-modo" aria-label="Como pontua">'+Object.keys(MODOS).filter(k => k !== 'valor' || t.usa_valor).map(k => '<option value="'+k+'"'+(k===m?' selected':'')+'>'+MODOS[k]+'</option>').join('')+'</select>'
+          + '<select class="r-modo" aria-label="Como pontua">'+Object.keys(MODOS).filter(k => (k !== 'valor' && k !== 'faixa') || t.usa_valor).map(k => '<option value="'+k+'"'+(k===m?' selected':'')+'>'+MODOS[k]+'</option>').join('')+'</select>'
           + '<input class="r-passo" type="number" min="0.01" step="0.01" inputmode="decimal" aria-label="N" placeholder="N"'+(m==='ocorrencia'?' disabled':'')+' value="'+(r && m !== 'ocorrencia' ? esc(r.passo) : '')+'">'
-          + '<input class="r-pts" type="number" min="0" step="1" inputmode="numeric" aria-label="Pontos" placeholder="pontos" value="'+(r ? esc(r.pontos) : '')+'">'
+          + '<input class="r-pts" type="number" min="0" step="1" inputmode="numeric" aria-label="Pontos" placeholder="pontos" value="'+(r ? esc(r.pontos) : '')+'"'+(m === 'faixa' ? ' hidden' : '')+'>'
+          + (t.usa_valor ? '<label class="r-div r-fxw"'+(m === 'faixa' ? '' : ' hidden')+'><span>Faixas (valor do dia acima de : pontos)</span><input class="r-fx" style="width:220px" placeholder="1000:1, 2000:3, 3000:5" value="'+(r && r.faixas ? esc(r.faixas) : '')+'"></label>' : '')
           + '<div class="r-div"><span>Divulgador e gerente: a cada</span><input class="r-dpasso" type="number" min="0.01" step="0.01" inputmode="decimal" aria-label="Divulgador e gerente: a cada N" placeholder="N" value="'+(r && r.dpasso != null ? esc(r.dpasso) : '')+'"><span>ganha</span><input class="r-dpts" type="number" min="0" step="1" inputmode="numeric" aria-label="Divulgador e gerente: casas" placeholder="casas" value="'+(r && r.dpts != null ? esc(r.dpts) : '')+'"><span>casa(s). Vazio = igual aos demais. Soma a campanha toda: o que sobra fica guardado.</span></div></div>'; }).join('')
       + '</div>'
       + '<div class="sec"><div class="top"><div><h2>5. Prêmios nas casas</h2><p class="sub" style="margin:0">Ouro: só o primeiro que passar leva. Prata: todos que passarem levam.</p></div><button class="btn ghost sm" type="button" id="e-addp">Adicionar casa premiada</button></div>'
@@ -1300,9 +1304,10 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       const sync = () => {
         const on = $('.r-on', r).checked, m = $('.r-modo', r).value;
         r.classList.toggle('off', !on);
-        $('.r-passo', r).disabled = m === 'ocorrencia';
+        $('.r-passo', r).disabled = m === 'ocorrencia' || m === 'faixa'; $('.r-passo', r).hidden = m === 'faixa'; $('.r-pts', r).hidden = m === 'faixa';
+        const fw = $('.r-fxw', r); if (fw) fw.hidden = m !== 'faixa';
         $('.r-passo', r).placeholder = m === 'valor' ? 'R$' : 'N';
-        if (m === 'ocorrencia') $('.r-passo', r).value = '';
+        if (m === 'ocorrencia' || m === 'faixa') $('.r-passo', r).value = '';
       };
       $('.r-on', r).addEventListener('change', sync); $('.r-modo', r).addEventListener('change', sync);
     });
@@ -1328,13 +1333,15 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     if (!ed.clinicas.size) return falha('Escolha pelo menos uma clínica.');
     const regras = [];
     for (const [tid, r] of Object.entries(ed.regras)){
-      const t = C.tipos.find(x => x.id === Number(tid)), pts = Number(r.pontos), passo = r.modo === 'ocorrencia' ? 1 : Number(r.passo);
+      const t = C.tipos.find(x => x.id === Number(tid));
+      if (r.modo === 'faixa'){ const fx = faixasLer(r.faixas); if (!fx) return falha('Informe as faixas de "'+t.nome+'" no formato 1000:1, 2000:3, 3000:5.'); regras.push({ tipo_id: Number(tid), modo: 'faixa', passo: 1, pontos: 0, div_passo: null, div_pontos: null, faixas: fx }); continue; }
+      const pts = Number(r.pontos), passo = r.modo === 'ocorrencia' ? 1 : Number(r.passo);
       if (r.pontos === '' || !Number.isInteger(pts) || pts < 0) return falha('Informe os pontos de "'+t.nome+'" (número inteiro).');
       if (!(passo > 0)) return falha('Informe o N de "'+t.nome+'" (maior que zero).');
       const dp = r.dpasso === '' || r.dpasso == null ? null : Number(r.dpasso), dt = r.dpts === '' || r.dpts == null ? null : Number(r.dpts);
       if ((dp == null) !== (dt == null)) return falha('Na regra de divulgador e gerente de "'+t.nome+'", preencha os dois campos ou deixe os dois vazios.');
       if (dp != null && (!(dp > 0) || !Number.isInteger(dt) || dt < 0)) return falha('Regra de divulgador e gerente de "'+t.nome+'": N maior que zero e casas em número inteiro.');
-      regras.push({ tipo_id: Number(tid), modo: r.modo, passo, pontos: pts, div_passo: dp, div_pontos: dt });
+      regras.push({ tipo_id: Number(tid), modo: r.modo, passo, pontos: pts, div_passo: dp, div_pontos: dt, faixas: null });
     }
     if (!regras.length) return falha('Marque pelo menos um tipo de lançamento na pontuação.');
     const vistos = new Set(), casasP = [];
@@ -1358,7 +1365,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       for (const r of regras){
         const ex = at.find(x => x.tipo_id === r.tipo_id);
         if (!ex) novos.push(Object.assign({ campanha_id: id }, r));
-        else if (ex.modo !== r.modo || Number(ex.passo) !== r.passo || ex.pontos !== r.pontos || (ex.div_passo == null ? null : Number(ex.div_passo)) !== r.div_passo || (ex.div_pontos == null ? null : ex.div_pontos) !== r.div_pontos){ const u = await sb.from('regras_pontuacao').update({ modo: r.modo, passo: r.passo, pontos: r.pontos, div_passo: r.div_passo, div_pontos: r.div_pontos }).eq('id', ex.id); if (u.error){ er = u.error; break; } }
+        else if (ex.modo !== r.modo || Number(ex.passo) !== r.passo || ex.pontos !== r.pontos || (ex.div_passo == null ? null : Number(ex.div_passo)) !== r.div_passo || (ex.div_pontos == null ? null : ex.div_pontos) !== r.div_pontos || JSON.stringify(ex.faixas || null) !== JSON.stringify(r.faixas)){ const u = await sb.from('regras_pontuacao').update({ modo: r.modo, passo: r.passo, pontos: r.pontos, div_passo: r.div_passo, div_pontos: r.div_pontos, faixas: r.faixas }).eq('id', ex.id); if (u.error){ er = u.error; break; } }
       }
       at.forEach(x => { if (!regras.some(r => r.tipo_id === x.tipo_id)) rem.push(x.id); });
       if (!er && novos.length){ const i = await sb.from('regras_pontuacao').insert(novos); er = i.error; }
