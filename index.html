@@ -90,6 +90,9 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;paddi
 .r-div{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px;color:var(--muted)}
 .r-div input{width:80px}
 @media (max-width:700px){.rrow{grid-template-columns:1fr 1fr}.rrow .chk,.rrow .r-modo{grid-column:1/-1}}
+.pp-wrap{overflow-x:auto}.pp{border-collapse:collapse;width:100%;min-width:520px}.pp th,.pp td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
+.pp thead th{border-top:0;font-size:13px;color:var(--muted)}.pp tbody th{font:700 15px var(--font-display);width:60px}
+.pp-c{display:flex;align-items:center;gap:6px}.pp-c input{width:100px;min-height:32px}
 .prow{display:grid;gap:8px;grid-template-columns:90px minmax(0,1fr) 130px 140px auto;align-items:center}
 @media (max-width:700px){.prow{grid-template-columns:1fr 1fr}.prow .p-premio{grid-column:1/-1}}
 .grp{display:grid;gap:8px}
@@ -719,6 +722,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.52.1', '2026-12-14', 'Prêmios: nova tabela Prêmios por cargo, com uma coluna por campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção) e uma linha por casa premiada, para preencher o valor em reais de cada uma de uma vez.'],
     ['1.52.0', '2026-12-14', 'Prêmios com valor em reais: na campanha, cada casa premiada ganhou o campo Valor (R$), mostrado na pista, na lista de prêmios e no aviso de quem ganhou. Corrida com visual novo: pista de corrida de verdade vista de cima (com luzes de Natal), cada participante com a posição e o nome andando pelo circuito, prêmios marcados ao longo da pista e a classificação ao lado, no estilo transmissão de TV.'],
     ['1.51.0', '2026-12-14', 'Corrida: uma aba para cada campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção). Basta clicar para ver as posições de cada uma; as encerradas ficam no seletor ao lado. Cada pessoa vê só a campanha de que participa; a gerente vê todas.'],
     ['1.50.0', '2026-12-14', 'Corrida: novo jeito de pontuar Por faixa de valor no dia (ex.: venda total do dia acima de R$ 1.000 vale 1 casa, acima de R$ 2.000 vale 3, acima de R$ 3.000 vale 5), configurável na campanha. Novo cargo Recepção. A gerente cadastra as recepcionistas em Pessoas, escolhendo o cargo Recepção (ou marcando como cargo extra). No lançamento diário elas aparecem num grupo próprio e as visitas entram junto com as dos promotores (meta 30%); também aparecem no ranking e nas mensagens automáticas.'],
@@ -913,7 +917,44 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       dlUF(); const u = $('#f-uf'); if (u) u.addEventListener('change', () => { const c = $('#f-cidade'); if (c) c.value = ''; dlUF(); });
     }
     $$('[data-ed]').forEach(b => b.addEventListener('click', () => { editId = Number(b.dataset.ed); confirmaExcluir = false; desenhar(); const p = $('#f-cad input, #f-cad select'); if (p) p.focus(); }));
+    if (recurso === 'premios') premiosPorCargo();
   }
+
+  /* Valores dos prêmios por cargo: uma coluna por campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção),
+     uma linha por casa premiada. O valor fica na casa de cada campanha (casas_premio.valor). */
+  async function premiosPorCargo(){
+    const card = document.createElement('div'); card.className = 'card full'; card.id = 'pp-card';
+    card.innerHTML = '<h2>Prêmios por cargo</h2><p class="sub">Carregando...</p>'; $('#area').appendChild(card);
+    const hj = hoje();
+    const rs = await Promise.all([sb.from('campanhas').select('*').gte('fim', hj).order('nome'), sb.from('casas_premio').select('*'), sb.from('premios').select('*')]);
+    if (!$('#pp-card')) return;
+    const er = rs.find(r => r.error); if (er){ card.innerHTML = '<h2>Prêmios por cargo</h2><div class="err">'+esc(msgErro(er.error))+'</div>'; return; }
+    const camps = rs[0].data, ids = new Set(camps.map(c => c.id)), cps = rs[1].data.filter(x => ids.has(x.campanha_id) && x.para === 'promotor'), prs = rs[2].data;
+    if (!camps.length){ card.innerHTML = '<h2>Prêmios por cargo</h2><div class="empty">Nenhuma campanha em andamento.</div>'; return; }
+    const rot = c => { const p = String(c.nome).split(' · '); return p.length > 1 ? p.slice(1).join(' · ') : c.nome; };
+    const casas = Array.from(new Set(cps.map(x => x.casa))).sort((a, b) => a - b);
+    const cel = (c, n) => { const x = cps.find(y => y.campanha_id === c.id && y.casa === n); if (!x) return '<td class="meta" style="text-align:center">—</td>';
+      const pr = prs.find(p => p.id === x.premio_id) || {}; const din = /^dinheiro/i.test(pr.nome || '');
+      return '<td><div class="pp-c"><span class="badge '+esc(pr.tipo || '')+'">'+esc(pr.tipo || '')+'</span>'+(din ? '' : '<span class="meta">'+esc(pr.nome || '')+'</span>')+'<input type="number" min="0" step="0.01" inputmode="decimal" data-pp="'+x.id+'" aria-label="Valor da casa '+n+' em '+esc(rot(c))+'" placeholder="R$" value="'+(x.valor == null ? '' : esc(x.valor))+'"></div></td>'; };
+    card.innerHTML = '<h2>Prêmios por cargo</h2><p class="sub">Valor em reais de cada casa premiada, por campanha em andamento. Prata: todos que passarem ganham. Ouro: só o primeiro. Para mudar quais casas têm prêmio, edite a campanha em Campanhas.</p>'
+      + (casas.length ? '<div class="pp-wrap"><table class="pp"><thead><tr><th>Casa</th>'+camps.map(c => '<th title="'+esc(c.nome)+'">'+esc(rot(c))+'</th>').join('')+'</tr></thead><tbody>'
+        + casas.map(n => '<tr><th>'+n+'</th>'+camps.map(c => cel(c, n)).join('')+'</tr>').join('')+'</tbody></table></div>'
+        + '<div class="err" id="pp-err" role="alert"></div><div class="btns"><button class="btn" type="button" id="pp-salvar">Salvar valores</button></div>'
+      : '<div class="empty">As campanhas em andamento ainda não têm casas premiadas.</div>');
+    const bt = $('#pp-salvar'); if (!bt) return;
+    bt.addEventListener('click', async () => {
+      const mud = []; let ruim = false;
+      $$('[data-pp]', card).forEach(i => { const id = Number(i.dataset.pp), x = cps.find(y => y.id === id), v = i.value.trim() === '' ? null : Number(i.value);
+        if (v != null && !(v >= 0)){ ruim = true; return; }
+        if ((x.valor == null ? null : Number(x.valor)) !== v) mud.push({ id, v }); });
+      if (ruim){ $('#pp-err').textContent = 'Use só números (ex.: 50 ou 150,50).'; return; }
+      if (!mud.length){ toast('Nada mudou.'); return; }
+      bt.disabled = true; $('#pp-err').textContent = '';
+      for (const m of mud){ const u = await sb.from('casas_premio').update({ valor: m.v }).eq('id', m.id); if (u.error){ bt.disabled = false; $('#pp-err').textContent = msgErro(u.error); return; } }
+      toast(mud.length+' valor'+(mud.length === 1 ? '' : 'es')+' salvo'+(mud.length === 1 ? '' : 's')+'.'); premiosRecarregar();
+    });
+  }
+  function premiosRecarregar(){ const c = $('#pp-card'); if (c) c.remove(); premiosPorCargo(); }
 
   async function carregar(){
     $('#area').style.gridTemplateColumns = '';
