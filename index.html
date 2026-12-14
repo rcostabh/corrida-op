@@ -244,6 +244,7 @@ table.pd tr.cl td{background:color-mix(in srgb,#14b8a6 13%,var(--surface))!impor
 #ag-recolher.inv svg{transform:rotate(180deg)}
 .ag-nav .btn{min-height:38px;padding:4px 14px;font-size:13px}
 .seg button{transition:background .2s,color .2s,box-shadow .2s}
+.k-camps{flex-wrap:wrap;border-radius:16px}
 .ag-palco{--ex:0px;--es:1;--sx:0px;--ss:1;min-width:0}
 .ag-palco[data-dir=next]{--ex:34px;--sx:-22px}.ag-palco[data-dir=prev]{--ex:-34px;--sx:22px}
 .ag-palco[data-dir=zoom-in]{--es:.955;--ss:1.03}.ag-palco[data-dir=zoom-out]{--es:1.04;--ss:.97}
@@ -689,6 +690,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.51.0', '2026-12-14', 'Corrida: uma aba para cada campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção). Basta clicar para ver as posições de cada uma; as encerradas ficam no seletor ao lado. Cada pessoa vê só a campanha de que participa; a gerente vê todas.'],
     ['1.50.0', '2026-12-14', 'Corrida: novo jeito de pontuar Por faixa de valor no dia (ex.: venda total do dia acima de R$ 1.000 vale 1 casa, acima de R$ 2.000 vale 3, acima de R$ 3.000 vale 5), configurável na campanha. Novo cargo Recepção. A gerente cadastra as recepcionistas em Pessoas, escolhendo o cargo Recepção (ou marcando como cargo extra). No lançamento diário elas aparecem num grupo próprio e as visitas entram junto com as dos promotores (meta 30%); também aparecem no ranking e nas mensagens automáticas.'],
     ['1.49.1', '2026-12-11', 'Correção: o site parou de abrir depois da 1.49.0 por um erro na ordem do código da agenda. Voltou ao normal.'],
     ['1.49.0', '2026-12-10', 'Agenda das teles: a venda tem data própria. Quando o paciente visita, não fecha e volta dias depois, a visita fica no dia em que ele esteve e a venda entra no dia em que foi lançada (Fechou depois, escolhendo a data, que vem com hoje). Vendas, fontes, NUV, Tele BH, projeção e o Excel contam pela data da venda; visitas e agendamentos, pela data da visita.'],
@@ -1193,6 +1195,14 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   }
   const dBR = d => d ? d.split('-').reverse().join('/') : '';
   const statusCamp = c => { const h = hoje(); return h < c.inicio ? ['Agendada',''] : h > c.fim ? ['Encerrada','off'] : ['Ativa','ok']; };
+  // Corrida: uma aba por campanha em andamento (ex.: Teles, Divulgadoras, Gerentes, Recepção); as encerradas ficam num seletor ao lado.
+  const campRot = c => { const p = String(c.nome).split(' · '); return p.length > 1 ? p.slice(1).join(' · ') : c.nome; };
+  function campChips(){
+    const vivas = K.camps.filter(c => statusCamp(c)[0] !== 'Encerrada'), velhas = K.camps.filter(c => statusCamp(c)[0] === 'Encerrada');
+    const sel = K.camps.find(c => c.id === K.sel);
+    return (vivas.length ? '<div class="seg k-camps" role="group" aria-label="Campanha">'+vivas.map(c => '<button type="button" data-camp="'+c.id+'" title="'+esc(c.nome)+' · '+dBR(c.inicio).slice(0, 5)+' a '+dBR(c.fim).slice(0, 5)+(statusCamp(c)[0] === 'Agendada' ? ' (começa depois)' : '')+'" aria-pressed="'+(c.id === K.sel)+'">'+esc(campRot(c))+'</button>').join('')+'</div>' : '')
+      + (velhas.length ? '<select id="k-camp" aria-label="Campanhas encerradas" style="width:auto;min-width:160px"><option value="">Encerradas...</option>'+velhas.map(c => '<option value="'+c.id+'"'+(sel && sel.id === c.id ? ' selected' : '')+'>'+esc(c.nome)+'</option>').join('')+'</select>' : '');
+  }
   const MODOS = { ocorrencia: 'Cada lançamento', quantidade: 'A cada N unidades', valor: 'A cada N reais', faixa: 'Por faixa de valor no dia' };
   // faixas: [{acima, pontos}] <-> texto "1000:1, 2000:3, 3000:5"
   const faixasTxt = f => (Array.isArray(f) ? f : []).map(x => x.acima+':'+x.pontos).join(', ');
@@ -1460,19 +1470,22 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     $$('#nav button[data-r]').forEach(b => b.setAttribute('aria-current', b.dataset.r === recurso ? 'page' : 'false'));
     $('#area').style.gridTemplateColumns = 'minmax(0,1fr)';
     $('#area').innerHTML = '<div class="card"><p class="sub">Carregando...</p></div>';
-    const { data, error } = await sb.from('campanhas').select('*');
+    const [{ data, error }, rpart] = await Promise.all([sb.from('campanhas').select('*'), sb.from('campanha_participantes').select('campanha_id').eq('usuario_id', eu.id)]);
     if (error){ $('#area').innerHTML = '<div class="card"><div class="err">'+esc(msgErro(error))+'</div></div>'; return; }
-    K.camps = data.slice().sort((a, b) => a.inicio < b.inicio ? 1 : -1);
-    if (!K.camps.some(c => c.id === K.sel)){ const a = K.camps.find(c => statusCamp(c)[0] === 'Ativa'); K.sel = (a || K.camps[0] || {}).id || null; }
+    K.camps = data.slice().sort((a, b) => a.inicio < b.inicio ? 1 : a.inicio > b.inicio ? -1 : a.nome.localeCompare(b.nome, 'pt-BR'));
+    const minhas = new Set(((rpart && rpart.data) || []).map(x => x.campanha_id));
+    if (!K.camps.some(c => c.id === K.sel)){ const at = K.camps.filter(c => statusCamp(c)[0] === 'Ativa'), a = at.find(c => minhas.has(c.id)) || at[0]; K.sel = (a || K.camps[0] || {}).id || null; }
     if (!K.sel){ $('#area').innerHTML = '<div class="card"><h2>Corrida</h2><div class="empty">Nenhuma campanha ainda. Crie uma em "Campanhas".</div></div>'; return; }
     K.key = ''; K.prev = null; K.ganVistos = null;
     $('#area').innerHTML =
-      '<div class="card"><div class="top"><div class="line"><select id="k-camp" aria-label="Campanha" style="width:auto;min-width:220px">'+K.camps.map(c => '<option value="'+c.id+'"'+(c.id===K.sel?' selected':'')+'>'+esc(c.nome)+' ('+statusCamp(c)[0]+')</option>').join('')+'</select>'
+      '<div class="card"><div class="top"><div class="line">'+campChips()
       + '<div class="seg" role="group" aria-label="Tipo de corrida"><button type="button" data-modo="promotor" aria-pressed="'+(K.modo==='promotor')+'">Promotores</button><button type="button" data-modo="clinica" aria-pressed="'+(K.modo==='clinica')+'">Clínicas</button></div></div>'
       + '<div class="line"><span class="meta" id="k-hora" style="margin:0"></span><button class="btn ghost sm" type="button" id="k-tela">Tela cheia</button></div></div></div>'
       + '<div class="mapa" id="k-pista"></div>'
       + '<div class="two"><div class="card"><h2>Classificação</h2><div id="k-rank"></div></div><div class="card"><h2>Prêmios</h2><div id="k-prem"></div></div></div>';
-    $('#k-camp').addEventListener('change', e => { K.sel = Number(e.target.value); K.key = ''; K.prev = null; K.ganVistos = null; corridaAtualizar(); });
+    const trocaCamp = id => { K.sel = id; K.key = ''; K.prev = null; K.ganVistos = null; $$('[data-camp]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.camp) === id))); const sl = $('#k-camp'); if (sl) sl.value = K.camps.some(c => c.id === id && statusCamp(c)[0] === 'Encerrada') ? String(id) : ''; corridaAtualizar(); };
+    $$('[data-camp]').forEach(b => b.addEventListener('click', () => trocaCamp(Number(b.dataset.camp))));
+    { const sl = $('#k-camp'); if (sl) sl.addEventListener('change', e => { if (e.target.value) trocaCamp(Number(e.target.value)); }); }
     $$('[data-modo]').forEach(b => b.addEventListener('click', () => { K.modo = b.dataset.modo; K.key = ''; K.prev = null; K.ganVistos = null; $$('[data-modo]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); corridaAtualizar(); }));
     $('#k-tela').addEventListener('click', () => { const a = $('#area'); if (document.fullscreenElement) document.exitFullscreen(); else if (a.requestFullscreen) a.requestFullscreen(); });
     $('#k-prem').addEventListener('click', async e => {

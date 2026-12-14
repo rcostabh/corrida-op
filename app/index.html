@@ -140,6 +140,7 @@ li:first-child>.ag-i{border-top:0}
 .seg{display:inline-flex;background:var(--surface-2);border-radius:999px;padding:3px}
 .seg button{border:0;background:transparent;color:var(--muted);font:600 13px var(--font);padding:7px 14px;border-radius:999px;min-height:34px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.k-camps{flex-wrap:wrap;border-radius:16px;margin-bottom:6px}
 /* mapa de jogo */
 .sndbtn{border:0;background:var(--surface-2);color:var(--ink);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
 .sndbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -263,7 +264,7 @@ li:first-child>.ag-i{border-top:0}
   };
   const guarda = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 
-  const VERSAO = '2026-12-10 · data da venda separada da visita';
+  const VERSAO = '2026-12-14 · corrida por cargo';
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
     let recarregou = false;
@@ -947,15 +948,18 @@ li:first-child>.ag-i{border-top:0}
 
   async function corridaCarregar(){
     $('#main').innerHTML = '<div class="card"><p class="sub">Carregando...</p></div>';
-    const { data, error } = await sb.from('campanhas').select('*');
+    const [{ data, error }, rpart] = await Promise.all([sb.from('campanhas').select('*'), sb.from('campanha_participantes').select('campanha_id').eq('usuario_id', eu.id)]);
     if (error){ $('#main').innerHTML = '<div class="card"><div class="err">'+esc(msgErro(error))+'</div></div>'; return; }
-    K.camps = data.slice().sort((a, b) => a.inicio < b.inicio ? 1 : -1);
-    if (!K.camps.some(c => c.id === K.sel)){ const a = K.camps.find(c => statusCamp(c) === 'Ativa'); K.sel = (a || K.camps[0] || {}).id || null; }
+    K.camps = data.slice().sort((a, b) => a.inicio < b.inicio ? 1 : a.inicio > b.inicio ? -1 : a.nome.localeCompare(b.nome, 'pt-BR'));
+    const minhas = new Set(((rpart && rpart.data) || []).map(x => x.campanha_id));
+    if (!K.camps.some(c => c.id === K.sel)){ const at = K.camps.filter(c => statusCamp(c) === 'Ativa'), a = at.find(c => minhas.has(c.id)) || at[0]; K.sel = (a || K.camps[0] || {}).id || null; }
     if (!K.sel){ $('#main').innerHTML = '<div class="card"><h2>Corrida</h2><div class="empty">Você ainda não está em nenhuma campanha.</div></div>'; return; }
     if (eu.papel === 'gerente' && !K.modoEscolhido) K.modo = 'clinica';
     K.key = ''; K.tokens = {}; K.cur = null;
     $('#main').innerHTML =
-      '<div class="card"><div class="top"><select id="k-camp" aria-label="Campanha" style="width:100%">'+K.camps.map(c => '<option value="'+c.id+'"'+(c.id===K.sel?' selected':'')+'>'+esc(c.nome)+' ('+statusCamp(c)+')</option>').join('')+'</select>'
+      '<div class="card"><div class="top">'+(() => { const vivas = K.camps.filter(c => statusCamp(c) !== 'Encerrada'), velhas = K.camps.filter(c => statusCamp(c) === 'Encerrada'), rot = c => { const p = String(c.nome).split(' · '); return p.length > 1 ? p.slice(1).join(' · ') : c.nome; };
+        return (vivas.length > 1 || (vivas.length && velhas.length) ? '<div class="seg k-camps" role="group" aria-label="Campanha">'+vivas.map(c => '<button type="button" data-camp="'+c.id+'" aria-pressed="'+(c.id === K.sel)+'">'+esc(rot(c))+'</button>').join('')+'</div>' : vivas.length ? '<b>'+esc(vivas[0].nome)+'</b>' : '')
+          + (velhas.length ? '<select id="k-camp" aria-label="Campanhas encerradas" style="width:100%"><option value="">Encerradas...</option>'+velhas.map(c => '<option value="'+c.id+'"'+(c.id === K.sel ? ' selected' : '')+'>'+esc(c.nome)+'</option>').join('')+'</select>' : ''); })()
       + '<div class="seg" role="group" aria-label="Tipo de corrida"><button type="button" data-modo="promotor" aria-pressed="'+(K.modo==='promotor')+'">Promotores</button><button type="button" data-modo="clinica" aria-pressed="'+(K.modo==='clinica')+'">Clínicas</button></div>'
       + '<div class="line"><span class="meta" id="k-hora"></span><button class="sndbtn" type="button" id="k-som" aria-label="Som" aria-pressed="'+K.som+'"></button></div></div></div>'
       + '<div id="k-hero"></div><div class="mapa" id="k-pista"></div>'
@@ -965,7 +969,9 @@ li:first-child>.ag-i{border-top:0}
       : '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'; };
     icoSom();
     $('#k-som').addEventListener('click', () => { K.som = !K.som; guarda.set('som', K.som ? '1' : '0'); icoSom(); if (K.som){ audio(); SOM.moeda(); } });
-    $('#k-camp').addEventListener('change', e => { K.sel = Number(e.target.value); K.key = ''; K.cur = null; corridaAtualizar(); });
+    const trocaCamp = id => { K.sel = id; K.key = ''; K.cur = null; $$('[data-camp]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.camp) === id))); const sl = $('#k-camp'); if (sl && !K.camps.some(c => c.id === id && statusCamp(c) === 'Encerrada')) sl.value = ''; corridaAtualizar(); };
+    $$('[data-camp]').forEach(b => b.addEventListener('click', () => trocaCamp(Number(b.dataset.camp))));
+    { const sl = $('#k-camp'); if (sl) sl.addEventListener('change', e => { if (e.target.value) trocaCamp(Number(e.target.value)); }); }
     $$('[data-modo]').forEach(b => b.addEventListener('click', () => { K.modo = b.dataset.modo; K.modoEscolhido = true; K.key = ''; K.cur = null; $$('[data-modo]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); corridaAtualizar(); }));
     await corridaAtualizar();
   }
