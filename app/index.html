@@ -150,6 +150,27 @@ li:first-child>.ag-i{border-top:0}
 .mapa .nuvem::before,.mapa .nuvem::after{content:"";position:absolute;background:#fff;border-radius:50%}
 .mapa .nuvem::before{width:38px;height:38px;left:14px;top:-18px}.mapa .nuvem::after{width:30px;height:30px;left:46px;top:-12px}
 .mapa svg.estrada{position:absolute;left:0;top:0;pointer-events:none}
+/* pista realista */
+.mapa.circuito{background:#0b0f14 url('../img/pista-natal.jpg') center/100% 100% no-repeat;border-radius:18px;box-shadow:0 14px 30px rgba(0,0,0,.35)}
+.mapa.circuito.vert{background-image:url('../img/pista-natal-vertical.jpg')}
+.mapa.circuito .cz{position:absolute;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.35)}
+.mapa.circuito .cz.dez{width:auto;height:auto;margin:0;transform:translate(-50%,-50%);background:rgba(10,14,20,.7);color:rgba(255,255,255,.8);font:700 9px var(--font);padding:1px 4px;border-radius:5px}
+.mapa.circuito .t.bau{width:26px;height:26px;margin:-13px 0 0 -13px;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 14px var(--c),0 3px 8px rgba(0,0,0,.5);z-index:3;animation:none}
+.mapa.circuito .t.bau svg{width:17px;height:17px}
+.mapa.circuito .rot.pino{z-index:3;background:rgba(10,14,20,.85);color:#fff;font:600 10px var(--font);padding:2px 6px 2px 3px;border-radius:6px;max-width:130px}
+.mapa.circuito .rot.pino b{display:inline-block;min-width:16px;padding:0 3px;border-radius:4px;text-align:center;background:#c9ced6;color:#111}
+.mapa.circuito .rot.pino.ouro b{background:#f5c84b}
+.mapa.circuito.vert .rot.pino{padding:2px 3px}
+.mapa.circuito .rot.larg{z-index:3;background:rgba(10,14,20,.85);color:#fff;font:700 9px var(--font);letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:5px;max-width:none}
+.mapa.circuito .tk .disc{left:-10px;top:-10px;width:20px;height:20px;font-size:8px;border-width:2px;border-color:#fff;box-shadow:0 0 0 2px var(--rc,#888),0 3px 8px rgba(0,0,0,.6)}
+.mapa.circuito .tk .sombra,.mapa.circuito .tk.eu .nm{display:none}
+.mapa.circuito .tk.eu .mas{left:-17px;top:-40px;width:34px}
+.tk .nm2{display:none}
+.mapa.circuito .tk.esq .nm2{left:auto;right:12px}
+.mapa.circuito .tk .nm2{display:flex;align-items:center;gap:4px;position:absolute;left:12px;top:calc(-26px - var(--st,0) * 20px);white-space:nowrap;background:rgba(10,14,20,.88);color:#fff;font:600 10px var(--font);padding:2px 6px 2px 2px;border-radius:5px;box-shadow:inset 3px 0 0 var(--rc,#888),0 3px 10px rgba(0,0,0,.45)}
+.mapa.circuito .tk .nm2 b{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border-radius:4px;background:var(--rc,#888);color:#fff;font:800 10px var(--font)}
+.mapa.circuito .tk.eu .nm2{background:var(--accent);color:var(--on-accent);box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.mapa.circuito .po{background:rgba(255,255,255,.6)}
 .t{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 17px var(--font);text-shadow:0 1px 2px rgba(0,0,0,.35);
   background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.85) 0 11%,rgba(255,255,255,0) 12%),radial-gradient(circle at 50% 38%,var(--c),color-mix(in srgb,var(--c) 68%,#000));
   box-shadow:0 5px 0 rgba(0,0,0,.22),inset 0 -5px 8px rgba(0,0,0,.18),inset 0 3px 4px rgba(255,255,255,.35)}
@@ -264,7 +285,7 @@ li:first-child>.ag-i{border-top:0}
   };
   const guarda = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 
-  const VERSAO = '2026-12-14 · corrida por cargo';
+  const VERSAO = '2026-12-14 · pista nova e prêmios em dinheiro';
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
     let recarregou = false;
@@ -939,8 +960,25 @@ li:first-child>.ag-i{border-top:0}
     $('button', m).addEventListener('click', fechar); m.addEventListener('click', e => { if (e.target === m) fechar(); }); $('button', m).focus();
   }
 
-  /* geometria: trilha em S, começando embaixo */
+  /* Pista realista (foto vista de cima). Linha central do circuito numa imagem 960×540, a partir da largada; no celular a pista fica em pé (girada 90°). */
+  const PISTA = { w: 960, h: 540, c: [[273, 385], [400, 386], [500, 388], [560, 402], [610, 414], [660, 410], [720, 397], [790, 378], [845, 340], [875, 290], [880, 240], [866, 185], [835, 140], [785, 113], [700, 111], [500, 111], [300, 111], [200, 115], [140, 140], [102, 185], [88, 240], [97, 300], [125, 345], [175, 375]] };
+  const reais = v => 'R$ '+Number(v).toLocaleString('pt-BR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const premioRot = (pr, x) => x && x.valor != null ? (/^dinheiro/i.test(pr.nome) ? reais(x.valor) : pr.nome+' · '+reais(x.valor)) : (/^dinheiro/i.test(pr.nome) ? 'Dinheiro (valor a definir)' : pr.nome);
+  function pistaLinha(vert){
+    const P = PISTA.c.map(q => vert ? [PISTA.h - q[1], q[0]] : q), L = P.length, out = [];
+    for (let i = 0; i < L; i++){ const p0 = P[(i - 1 + L) % L], p1 = P[i], p2 = P[(i + 1) % L], p3 = P[(i + 2) % L];
+      for (let k = 0; k < 24; k++){ const t = k / 24, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))); } }
+    out.push(out[0]); const ac = [0]; for (let i = 1; i < out.length; i++) ac.push(ac[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
+    return { p: out, ac, tot: ac[ac.length - 1] };
+  }
   function geom(N, W){
+    const vert = W < 640, iw = vert ? PISTA.h : PISTA.w, ih = vert ? PISTA.w : PISTA.h, H = Math.round(W * ih / iw), sx = W / iw, sy = H / ih, L = pistaLinha(vert);
+    const pt = i => { const d = (((i % N) + N) % N) / N * L.tot; let a = 1; while (a < L.ac.length - 1 && L.ac[a] < d) a++;
+      const f = (d - L.ac[a - 1]) / ((L.ac[a] - L.ac[a - 1]) || 1);
+      return { x: (L.p[a - 1][0] + (L.p[a][0] - L.p[a - 1][0]) * f) * sx, y: (L.p[a - 1][1] + (L.p[a][1] - L.p[a - 1][1]) * f) * sy }; };
+    return { H, W, pt, circuito: true, vert };
+  }
+  function geomAntigo(N, W){
     const cols = 4, pad = 46, dx = (W - 2 * pad) / (cols - 1), dy = 92, rows = Math.ceil((N + 1) / cols), H = pad * 2 + (rows - 1) * dy + 36;
     const pt = i => { const r = Math.floor(i / cols); let c = i % cols; if (r % 2) c = cols - 1 - c; return { x: pad + c * dx, y: H - pad - r * dy }; };
     return { cols, rows, H, W, pt };
@@ -978,7 +1016,7 @@ li:first-child>.ag-i{border-top:0}
 
   function criarToken(id, e, souEu){
     const el = document.createElement('div'); el.className = 'tk'+(souEu ? ' eu' : ''); el.dataset.id = id;
-    el.innerHTML = '<span class="sombra"></span>' + (souEu ? '<img class="mas" src="mascote.png" alt="Você"><span class="nm">'+(K.modo==='clinica'?'Sua clínica':'Você')+'</span>'
+    el.innerHTML = '<span class="nm2" style="--rc:'+esc(e.cor)+'"><b></b>'+esc(souEu ? (K.modo === 'clinica' ? 'Sua clínica' : 'Você') : String(e.nome || '').trim().split(/\s+/)[0])+'</span><span class="sombra"></span>' + (souEu ? '<img class="mas" src="mascote.png" alt="Você"><span class="nm">'+(K.modo==='clinica'?'Sua clínica':'Você')+'</span>'
       : (e.foto_url ? '<img class="disc" style="--rc:'+esc(e.cor)+'" src="'+esc(e.foto_url)+'" alt="'+esc(e.nome)+'" title="'+esc(e.nome)+'">' : '<span class="disc" style="--rc:'+esc(e.cor)+'" title="'+esc(e.nome)+'">'+esc(e.tag)+'</span>'));
     return el;
   }
@@ -986,7 +1024,7 @@ li:first-child>.ag-i{border-top:0}
   function reempilhar(){
     const g = K.geo, N = K.c.casas, grupos = {};
     Object.values(K.tokens).forEach(t => { (grupos[t.tile] = grupos[t.tile] || []).push(t); });
-    Object.keys(grupos).forEach(ti => grupos[ti].forEach((t, j, arr) => colocar(t, g.pt(Number(ti)), (j - (arr.length - 1) / 2) * 24)));
+    Object.keys(grupos).forEach(ti => grupos[ti].forEach((t, j, arr) => { t.el.style.setProperty('--st', j); colocar(t, g.pt(Number(ti)), g.circuito ? 0 : (j - (arr.length - 1) / 2) * 24); t.el.classList.toggle('esq', g.circuito && t.xy.x > g.W - 110); }));
   }
   function poeira(t){
     if (reduzMov()) return;
@@ -1001,7 +1039,7 @@ li:first-child>.ag-i{border-top:0}
     const de = t.xy, para = { x: ponto.x, y: ponto.y };
     t.el.classList.remove('pulo');
     if (!reduzMov()){
-      const an = t.el.animate([{ transform: 'translate('+de.x+'px,'+de.y+'px)' }, { transform: 'translate('+((de.x+para.x)/2)+'px,'+(((de.y+para.y)/2)-30)+'px)', offset: .5 }, { transform: 'translate('+para.x+'px,'+para.y+'px)' }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
+      const an = t.el.animate([{ transform: 'translate('+de.x+'px,'+de.y+'px)' }, { transform: 'translate('+((de.x+para.x)/2)+'px,'+(((de.y+para.y)/2)-(K.geo && K.geo.circuito ? 0 : 30))+'px)', offset: .5 }, { transform: 'translate('+para.x+'px,'+para.y+'px)' }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
       try { await an.finished; } catch(e){}
       t.xy = para; t.el.style.transform = 'translate('+para.x+'px,'+para.y+'px)'; an.cancel();
     } else { colocar(t, para, 0); }
@@ -1057,7 +1095,7 @@ li:first-child>.ag-i{border-top:0}
       const prox = casasP.map(x => x.casa).filter(k => k > pos && k <= N).sort((a, b) => a - b)[0];
       const pr = prox && premios.find(p => p.id === (casasP.find(x => x.casa === prox) || {}).premio_id);
       $('#k-hero').innerHTML = '<div class="hero"><p style="margin:0">'+(modo==='promotor'?'Você':'Sua clínica')+' está em</p><b>'+meu.posicao+'º lugar</b><p>'+meu.pontos+' pontos · volta '+meu.volta+', casa '+meu.casa_na_volta
-        +(prox ? ' · faltam '+(prox - pos)+' para a casa '+prox+(pr ? ' ('+esc(pr.nome)+')' : '') : '')+'</p></div>';
+        +(prox ? ' · faltam '+(prox - pos)+' para a casa '+prox+(pr ? ' ('+esc(premioRot(pr, casasP.find(x => x.casa === prox)))+')' : '') : '')+'</p></div>';
     } else $('#k-hero').innerHTML = '';
 
     // situação atual e o que eu vi da última vez
@@ -1074,18 +1112,26 @@ li:first-child>.ag-i{border-top:0}
       if (!prev){ try { prev = JSON.parse(guarda.get(chave) || 'null'); } catch(e){ prev = null; } }
       if (!prev) prev = { pontos: Object.assign({}, cur.pontos), pos: Object.assign({}, cur.pos), gan: cur.gan.slice() };
       const W = $('#k-pista').clientWidth || 360, g = geom(N, W); K.geo = g; K.c = c;
-      const pm = {}; casasP.forEach(x => { const pr = premios.find(p => p.id === x.premio_id); if (pr) pm[x.casa] = pr; });
-      let pts = ''; for (let i = 0; i <= N; i++){ const p = g.pt(i); pts += (i ? 'L' : 'M')+p.x.toFixed(1)+' '+p.y.toFixed(1); }
-      let html = '<svg class="estrada" width="'+W+'" height="'+g.H+'" viewBox="0 0 '+W+' '+g.H+'" aria-hidden="true"><path d="'+pts+'" fill="none" stroke="#b88a4a" stroke-width="66" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="'+pts+'" fill="none" stroke="#f4dba6" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/><path d="'+pts+'" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      for (let i = 0; i < Math.ceil(g.H / 420); i++) html += '<span class="nuvem" style="left:'+((i * 137) % Math.max(W - 90, 10))+'px;top:'+(40 + i * 420)+'px"></span>';
-      for (let i = 0; i <= N; i++){
+      const pm = {}; casasP.forEach(x => { const pr = premios.find(p => p.id === x.premio_id); if (pr) pm[x.casa] = Object.assign({}, pr, { rot: premioRot(pr, x) }); });
+      let html = '';
+      if (g.circuito){
+        for (let i = 1; i < N; i++){ const p = g.pt(i), pr = pm[i];
+          if (pr) html += '<div class="t bau pino '+esc(pr.tipo)+'" data-casa="'+i+'" title="Casa '+i+' · '+esc(pr.rot)+'" style="left:'+p.x+'px;top:'+p.y+'px">'+bauSvg(pr.tipo)+'</div><span class="rot pino '+esc(pr.tipo)+'" style="left:'+p.x+'px;top:'+(p.y + 14)+'px"><b>'+i+'</b>'+(g.vert ? '' : ' '+esc(pr.rot))+'</span>';
+          else html += '<span class="cz'+(i % 10 === 0 ? ' dez' : '')+'" style="left:'+p.x+'px;top:'+p.y+'px">'+(i % 10 === 0 ? i : '')+'</span>'; }
+        const q0 = g.pt(0), pf = pm[N]; html += '<span class="rot larg" style="left:'+q0.x+'px;top:'+(q0.y + (g.vert ? -34 : 24))+'px">Largada · Chegada</span>';
+        if (pf){ const fx = q0.x + (g.vert ? 0 : -30), fy = q0.y + (g.vert ? 28 : 0); html += '<div class="t bau pino '+esc(pf.tipo)+'" data-casa="'+N+'" title="Casa '+N+' · '+esc(pf.rot)+'" style="left:'+fx+'px;top:'+fy+'px">'+bauSvg(pf.tipo)+'</div><span class="rot pino '+esc(pf.tipo)+'" style="left:'+fx+'px;top:'+(fy + 14)+'px"><b>'+N+'</b>'+(g.vert ? '' : ' '+esc(pf.rot))+'</span>'; }
+      }
+      let pts = ''; if (!g.circuito) for (let i = 0; i <= N; i++){ const p = g.pt(i); pts += (i ? 'L' : 'M')+p.x.toFixed(1)+' '+p.y.toFixed(1); }
+      if (!g.circuito) html += '<svg class="estrada" width="'+W+'" height="'+g.H+'" viewBox="0 0 '+W+' '+g.H+'" aria-hidden="true"><path d="'+pts+'" fill="none" stroke="#b88a4a" stroke-width="66" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="'+pts+'" fill="none" stroke="#f4dba6" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/><path d="'+pts+'" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      if (!g.circuito) for (let i = 0; i < Math.ceil(g.H / 420); i++) html += '<span class="nuvem" style="left:'+((i * 137) % Math.max(W - 90, 10))+'px;top:'+(40 + i * 420)+'px"></span>';
+      if (!g.circuito) for (let i = 0; i <= N; i++){
         const p = g.pt(i), pr = pm[i];
         if (i === 0) html += '<div class="t ini" style="left:'+p.x+'px;top:'+p.y+'px">GO</div>';
         else if (pr) html += '<div class="t bau '+esc(pr.tipo)+'" data-casa="'+i+'" style="left:'+p.x+'px;top:'+p.y+'px">'+bauSvg(pr.tipo)+'</div><span class="rot" style="left:'+p.x+'px;top:'+(p.y + 36)+'px">'+esc(pr.nome)+'</span>';
         else if (i === N) html += '<div class="t fim" style="left:'+p.x+'px;top:'+p.y+'px"></div><span class="rot" style="left:'+p.x+'px;top:'+(p.y + 40)+'px">Chegada</span>';
         else html += '<div class="t" style="left:'+p.x+'px;top:'+p.y+'px;--c:'+CORES_CASA[i % CORES_CASA.length]+'">'+i+'</div>';
       }
-      $('#k-pista').style.height = g.H+'px'; $('#k-pista').innerHTML = html;
+      $('#k-pista').classList.toggle('circuito', !!g.circuito); $('#k-pista').classList.toggle('vert', !!g.vert); $('#k-pista').style.height = g.H+'px'; $('#k-pista').innerHTML = html;
       rank.forEach(r => { const id = r[idCol], t = { el: criarToken(id, ents[id], id === meuId), tile: 0, xy: null }; K.tokens[id] = t; $('#k-pista').appendChild(t.el);
         t.tile = tileDe(prev.pontos[id] != null ? prev.pontos[id] : r.pontos, N); });
       reempilhar();
@@ -1110,7 +1156,7 @@ li:first-child>.ag-i{border-top:0}
       if (p0 !== r.pontos) tarefas.push(andar(K.tokens[id], p0, r.pontos, id === meuId)); });
     await Promise.all(tarefas);
     if (!$('#k-pista')) return;
-    rank.forEach(r => { const t = K.tokens[r[idCol]]; if (t) t.tile = tileDe(r.pontos, N); });
+    rank.forEach(r => { const t = K.tokens[r[idCol]]; if (t){ t.tile = tileDe(r.pontos, N); const b = t.el.querySelector('.nm2 b'); if (b) b.textContent = r.posicao; if (!t.el.classList.contains('eu')) t.el.style.zIndex = 50 - Math.min(r.posicao, 45); } });
     reempilhar();
 
     // eventos: posição e prêmios
@@ -1121,7 +1167,7 @@ li:first-child>.ag-i{border-top:0}
     }
     const novos = premiosMeus.filter(g => !(prev.gan || []).includes(g.id));
     if (novos.length){
-      const lista = novos.map(g => { const cp = casasP.find(x => x.id === g.casa_premio_id) || {}; const pr = premios.find(p => p.id === cp.premio_id) || { nome: 'Prêmio', tipo: 'prata' }; return { nome: pr.nome, tipo: pr.tipo, casa: cp.casa }; });
+      const lista = novos.map(g => { const cp = casasP.find(x => x.id === g.casa_premio_id) || {}; const pr = premios.find(p => p.id === cp.premio_id) || { nome: 'Prêmio', tipo: 'prata' }; return { nome: premioRot(pr, cp), tipo: pr.tipo, casa: cp.casa }; });
       lista.forEach(l => { const bau = $('.t.bau[data-casa="'+l.casa+'"]'); if (bau) bau.classList.add('aberto'); });
       SOM.premio(); vibra([60, 50, 60, 50, 160]); confete();
       await sleep(900); modalPremio(lista);
@@ -1135,7 +1181,7 @@ li:first-child>.ag-i{border-top:0}
     $('#k-prem').innerHTML = casasP.slice().sort((a, b) => a.casa - b.casa).map(x => {
       const pr = premios.find(p => p.id === x.premio_id) || { nome: '?', tipo: 'prata' };
       const meus = gan.filter(g => g.casa_premio_id === x.id && ehMeu(g.alvo_id));
-      return '<div class="item"><div class="line"><span class="badge '+esc(pr.tipo)+'">'+esc(pr.tipo)+'</span><b>Casa '+x.casa+'</b><span>'+esc(pr.nome)+'</span></div>'
+      return '<div class="item"><div class="line"><span class="badge '+esc(pr.tipo)+'">'+esc(pr.tipo)+'</span><b>Casa '+x.casa+'</b><span>'+esc(premioRot(pr, x))+'</span></div>'
         + (meus.length ? '<div class="line">'+meus.map(g => '<span class="chip ok">'+(modo==='promotor'?'Você ganhou':'Sua clínica ganhou')+(g.volta>1?' (volta '+g.volta+')':'')+'</span>'+(g.entregue_em?'<span class="chip">Entregue</span>':'')).join('')+'</div>' : '')+'</div>'; }).join('')
       || '<div class="empty">Esta campanha não tem casas premiadas para '+(modo==='promotor'?'promotores':'clínicas')+'.</div>';
     $('#k-hora').textContent = 'Atualizado às '+new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
