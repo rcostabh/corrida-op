@@ -90,7 +90,7 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;paddi
 .r-div{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px;color:var(--muted)}
 .r-div input{width:80px}
 @media (max-width:700px){.rrow{grid-template-columns:1fr 1fr}.rrow .chk,.rrow .r-modo{grid-column:1/-1}}
-.prow{display:grid;gap:8px;grid-template-columns:100px minmax(0,1fr) 150px auto;align-items:center}
+.prow{display:grid;gap:8px;grid-template-columns:90px minmax(0,1fr) 130px 140px auto;align-items:center}
 @media (max-width:700px){.prow{grid-template-columns:1fr 1fr}.prow .p-premio{grid-column:1/-1}}
 .grp{display:grid;gap:8px}
 .grp h3{margin:0;font:650 14px var(--font-display);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -121,6 +121,35 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;paddi
 .mapa .nuvem::before,.mapa .nuvem::after{content:"";position:absolute;background:#fff;border-radius:50%}
 .mapa .nuvem::before{width:38px;height:38px;left:14px;top:-18px}.mapa .nuvem::after{width:30px;height:30px;left:46px;top:-12px}
 .mapa svg.estrada{position:absolute;left:0;top:0;pointer-events:none}
+/* pista realista */
+.k-palco{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1180px){.k-palco{grid-template-columns:minmax(0,1fr) 330px;align-items:start}}
+.mapa.circuito{background:#0b0f14 url('/img/pista-natal.jpg') center/100% 100% no-repeat;border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.06)}
+.mapa.circuito::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.35) 100%)}
+.mapa.circuito .cz{position:absolute;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.35)}
+.mapa.circuito .cz.dez{width:auto;height:auto;margin:0;transform:translate(-50%,-50%);background:rgba(10,14,20,.7);color:rgba(255,255,255,.8);font:700 9px var(--font-body);padding:1px 5px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.mapa.circuito .t.bau.pino{width:30px;height:30px;margin:-15px 0 0 -15px;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 18px var(--c),0 4px 10px rgba(0,0,0,.5);z-index:3}
+.mapa.circuito .t.bau.pino svg{width:20px;height:20px}
+.mapa.circuito .rot.pino{z-index:3;background:rgba(10,14,20,.82);color:#fff;font:600 10px var(--font-body);padding:3px 8px 3px 4px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 4px 12px rgba(0,0,0,.4);max-width:150px}
+.mapa.circuito .rot.pino b{display:inline-block;min-width:18px;padding:0 4px;margin-right:4px;border-radius:4px;text-align:center;background:#c9ced6;color:#111}
+.mapa.circuito .rot.pino.ouro b{background:#f5c84b}
+.mapa.circuito .rot.larg{z-index:3;background:rgba(10,14,20,.82);color:#fff;font:700 10px var(--font-body);letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:6px;max-width:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.mapa.circuito .tk .disc{left:-11px;top:-11px;width:22px;height:22px;font-size:9px;border-width:2px;border-color:#fff;box-shadow:0 0 0 2px var(--rc,#888),0 3px 8px rgba(0,0,0,.6)}
+.mapa.circuito .tk .sombra{display:none}
+.tk .nm{display:none}
+.mapa.circuito .tk.esq .nm{left:auto;right:14px}
+.mapa.circuito .tk .nm{display:flex;align-items:center;gap:5px;position:absolute;left:14px;top:calc(-30px - var(--st,0) * 22px);white-space:nowrap;pointer-events:auto;background:rgba(10,14,20,.88);color:#fff;font:600 11px var(--font-body);padding:2px 8px 2px 2px;border-radius:6px;box-shadow:inset 3px 0 0 var(--rc,#888),0 4px 12px rgba(0,0,0,.45)}
+.mapa.circuito .tk .nm b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;background:var(--rc,#888);color:#fff;font:800 11px var(--font-display)}
+.mapa.circuito .po{background:rgba(255,255,255,.6)}
+.k-tv{background:#0d1117;color:#e9edf2;border:1px solid rgba(255,255,255,.06)}
+.k-tv h2{color:#fff;letter-spacing:.04em;text-transform:uppercase;font-size:14px}
+.k-tv .rk{border-top-color:rgba(255,255,255,.07);grid-template-columns:30px 4px minmax(0,1fr) auto;padding:8px 0}
+.k-tv .rk .pos{display:grid;place-items:center;height:28px;border-radius:6px;background:var(--rc,#333);color:#fff;font-size:14px}
+.k-tv .rk .dot{width:4px;height:28px;border-radius:2px}
+.k-tv .rk .meta{color:#8b95a3}
+.k-tv .rk .pts{font-size:16px;color:#fff;display:grid;justify-items:end;line-height:1.1}
+.k-tv .rk .pts .meta{font-size:11px}
+.k-tv .rk .gap{font:600 11px var(--font-body);color:#f2a65a}
 .t{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 17px var(--font-display);text-shadow:0 1px 2px rgba(0,0,0,.35);
   background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.85) 0 11%,rgba(255,255,255,0) 12%),radial-gradient(circle at 50% 38%,var(--c),color-mix(in srgb,var(--c) 68%,#000));
   box-shadow:0 5px 0 rgba(0,0,0,.22),inset 0 -5px 8px rgba(0,0,0,.18),inset 0 3px 4px rgba(255,255,255,.35)}
@@ -690,6 +719,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.52.0', '2026-12-14', 'Prêmios com valor em reais: na campanha, cada casa premiada ganhou o campo Valor (R$), mostrado na pista, na lista de prêmios e no aviso de quem ganhou. Corrida com visual novo: pista de corrida de verdade vista de cima (com luzes de Natal), cada participante com a posição e o nome andando pelo circuito, prêmios marcados ao longo da pista e a classificação ao lado, no estilo transmissão de TV.'],
     ['1.51.0', '2026-12-14', 'Corrida: uma aba para cada campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção). Basta clicar para ver as posições de cada uma; as encerradas ficam no seletor ao lado. Cada pessoa vê só a campanha de que participa; a gerente vê todas.'],
     ['1.50.0', '2026-12-14', 'Corrida: novo jeito de pontuar Por faixa de valor no dia (ex.: venda total do dia acima de R$ 1.000 vale 1 casa, acima de R$ 2.000 vale 3, acima de R$ 3.000 vale 5), configurável na campanha. Novo cargo Recepção. A gerente cadastra as recepcionistas em Pessoas, escolhendo o cargo Recepção (ou marcando como cargo extra). No lançamento diário elas aparecem num grupo próprio e as visitas entram junto com as dos promotores (meta 30%); também aparecem no ranking e nas mensagens automáticas.'],
     ['1.49.1', '2026-12-11', 'Correção: o site parou de abrir depois da 1.49.0 por um erro na ordem do código da agenda. Voltou ao normal.'],
@@ -1249,7 +1279,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       clinicas: new Set(C.cc.filter(x => x.campanha_id === id).map(x => x.clinica_id)),
       promotores: new Set(C.cp.filter(x => x.campanha_id === id).map(x => x.usuario_id)),
       regras: Object.fromEntries(C.rg.filter(r => r.campanha_id === id).map(r => [r.tipo_id, { modo: r.modo, passo: Number(r.passo), pontos: r.pontos, dpasso: r.div_passo == null ? '' : Number(r.div_passo), dpts: r.div_pontos == null ? '' : r.div_pontos, faixas: faixasTxt(r.faixas) }])),
-      premios: C.cs.filter(x => x.campanha_id === id).map(x => ({ casa: x.casa, premio_id: x.premio_id, para: x.para })) };
+      premios: C.cs.filter(x => x.campanha_id === id).sort((a, b) => a.casa - b.casa).map(x => ({ casa: x.casa, premio_id: x.premio_id, para: x.para, valor: x.valor == null ? '' : x.valor })) };
   }
 
   function lerEditor(){
@@ -1263,7 +1293,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       if (!$('.r-on', r).checked) return;
       ed.regras[r.dataset.tipo] = { modo: $('.r-modo', r).value, passo: $('.r-passo', r).value, pontos: $('.r-pts', r).value, dpasso: $('.r-dpasso', r).value, dpts: $('.r-dpts', r).value, faixas: ($('.r-fx', r) || {}).value || '' };
     });
-    ed.premios = $$('.prow').map(r => ({ casa: $('.p-casa', r).value, premio_id: Number($('.p-premio', r).value) || null, para: $('.p-para', r).value }));
+    ed.premios = $$('.prow').map(r => ({ casa: $('.p-casa', r).value, premio_id: Number($('.p-premio', r).value) || null, para: $('.p-para', r).value, valor: $('.p-valor', r).value }));
   }
 
   function editorDesenhar(){
@@ -1295,7 +1325,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
           + '<div class="r-div"><span>Divulgador e gerente: a cada</span><input class="r-dpasso" type="number" min="0.01" step="0.01" inputmode="decimal" aria-label="Divulgador e gerente: a cada N" placeholder="N" value="'+(r && r.dpasso != null ? esc(r.dpasso) : '')+'"><span>ganha</span><input class="r-dpts" type="number" min="0" step="1" inputmode="numeric" aria-label="Divulgador e gerente: casas" placeholder="casas" value="'+(r && r.dpts != null ? esc(r.dpts) : '')+'"><span>casa(s). Vazio = igual aos demais. Soma a campanha toda: o que sobra fica guardado.</span></div></div>'; }).join('')
       + '</div>'
       + '<div class="sec"><div class="top"><div><h2>5. Prêmios nas casas</h2><p class="sub" style="margin:0">Ouro: só o primeiro que passar leva. Prata: todos que passarem levam.</p></div><button class="btn ghost sm" type="button" id="e-addp">Adicionar casa premiada</button></div>'
-      + (ed.premios.map((p, i) => '<div class="prow"><input class="p-casa" type="number" min="1" inputmode="numeric" aria-label="Número da casa" placeholder="Casa" value="'+esc(p.casa)+'"><select class="p-premio" aria-label="Prêmio"><option value="">Prêmio...</option>'+C.premios.filter(x => x.ativo || x.id === p.premio_id).map(x => '<option value="'+x.id+'"'+(x.id===p.premio_id?' selected':'')+'>'+esc(x.nome)+' ('+x.tipo+')</option>').join('')+'</select><select class="p-para" aria-label="Quem ganha"><option value="promotor"'+(p.para==='promotor'?' selected':'')+'>Promotor</option><option value="clinica"'+(p.para==='clinica'?' selected':'')+'>Clínica</option></select><button type="button" class="btn ghost sm" data-delp="'+i+'">Remover</button></div>').join('') || '<div class="empty">Nenhuma casa premiada ainda.</div>')+'</div>'
+      + (ed.premios.map((p, i) => '<div class="prow"><input class="p-casa" type="number" min="1" inputmode="numeric" aria-label="Número da casa" placeholder="Casa" value="'+esc(p.casa)+'"><select class="p-premio" aria-label="Prêmio"><option value="">Prêmio...</option>'+C.premios.filter(x => x.ativo || x.id === p.premio_id).map(x => '<option value="'+x.id+'"'+(x.id===p.premio_id?' selected':'')+'>'+esc(x.nome)+' ('+x.tipo+')</option>').join('')+'</select><input class="p-valor" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Valor em reais (opcional)" placeholder="R$ (opcional)" value="'+esc(p.valor == null ? '' : p.valor)+'"><select class="p-para" aria-label="Quem ganha"><option value="promotor"'+(p.para==='promotor'?' selected':'')+'>Promotor</option><option value="clinica"'+(p.para==='clinica'?' selected':'')+'>Clínica</option></select><button type="button" class="btn ghost sm" data-delp="'+i+'">Remover</button></div>').join('') || '<div class="empty">Nenhuma casa premiada ainda.</div>')+'</div>'
       + '<div class="err" id="e-err" role="alert" style="margin-top:14px"></div>'
       + '<div class="btns" style="margin-top:6px"><button class="btn" type="submit" id="e-btn">Salvar campanha</button>'
       + (ed.id ? '<button class="btn ghost" type="button" id="e-del">'+(ed.confirma?'Confirmar exclusão':'Excluir campanha')+'</button>' : '')+'</div></form></div>';
@@ -1360,7 +1390,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       if (!Number.isInteger(n) || n < 1 || n > casas) return falha('Cada casa premiada precisa ser um número de 1 a '+casas+'.');
       if (!p.premio_id) return falha('Escolha o prêmio da casa '+n+'.');
       const k = n+'|'+p.para; if (vistos.has(k)) return falha('A casa '+n+' já tem prêmio para '+(p.para==='clinica'?'clínica':'promotor')+'.');
-      vistos.add(k); casasP.push({ casa: n, premio_id: p.premio_id, para: p.para });
+      vistos.add(k); const vl = p.valor === '' || p.valor == null ? null : Number(p.valor); if (vl != null && !(vl >= 0)) return falha('O valor da casa '+n+' precisa ser um número.'); casasP.push({ casa: n, premio_id: p.premio_id, para: p.para, valor: vl });
     }
     const btn = $('#e-btn'); btn.disabled = true; $('#e-err').textContent = '';
     const fim = (m) => { btn.disabled = false; $('#e-err').textContent = m; return null; };
@@ -1386,7 +1416,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       for (const c of casasP){
         const ex = at.find(x => x.casa === c.casa && x.para === c.para);
         if (!ex) novos.push(Object.assign({ campanha_id: id }, c));
-        else if (ex.premio_id !== c.premio_id){ const u = await sb.from('casas_premio').update({ premio_id: c.premio_id }).eq('id', ex.id); if (u.error){ er = u.error; break; } }
+        else if (ex.premio_id !== c.premio_id || (ex.valor == null ? null : Number(ex.valor)) !== c.valor){ const u = await sb.from('casas_premio').update({ premio_id: c.premio_id, valor: c.valor }).eq('id', ex.id); if (u.error){ er = u.error; break; } }
       }
       at.forEach(x => { if (!casasP.some(c => c.casa === x.casa && c.para === x.para)) rem.push(x); });
       if (!er && novos.length){ const i = await sb.from('casas_premio').insert(novos); er = i.error; }
@@ -1420,22 +1450,38 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const reduzMov = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   const bauSvg = tipo => { const c = tipo === 'ouro' ? ['#ffd34d','#e0a200','#8a5a00'] : ['#dfe5ec','#aab5c1','#5d6975'];
     return '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="19" width="30" height="16" rx="3" fill="'+c[1]+'" stroke="'+c[2]+'" stroke-width="2"/><path class="tampa" d="M5 19V15a8 8 0 018-8h14a8 8 0 018 8v4z" fill="'+c[0]+'" stroke="'+c[2]+'" stroke-width="2"/><rect x="17" y="17" width="6" height="8" rx="1.5" fill="'+c[2]+'"/><circle cx="20" cy="21" r="1.4" fill="'+c[0]+'"/></svg>'; };
-  /* trilha em S, começando embaixo — a mesma do aplicativo, com mais colunas porque a tela é larga */
+  /* Pista realista (foto vista de cima): a linha central do circuito, em pixels de uma imagem 960×540, começando na largada
+     e seguindo no sentido da corrida. As casas são distribuídas por igual ao longo dela. */
+  const reais = v => 'R$ '+Number(v).toLocaleString('pt-BR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const premioRot = (pr, x) => x && x.valor != null ? (/^dinheiro/i.test(pr.nome) ? reais(x.valor) : pr.nome+' · '+reais(x.valor)) : (/^dinheiro/i.test(pr.nome) ? 'Dinheiro (valor a definir)' : pr.nome);
+  const PISTA = { img: '/img/pista-natal.jpg', w: 960, h: 540, c: [[273, 385], [400, 386], [500, 388], [560, 402], [610, 414], [660, 410], [720, 397], [790, 378], [845, 340], [875, 290], [880, 240], [866, 185], [835, 140], [785, 113], [700, 111], [500, 111], [300, 111], [200, 115], [140, 140], [102, 185], [88, 240], [97, 300], [125, 345], [175, 375]] };
+  const pistaLinha = (() => { const P = PISTA.c, L = P.length, out = [];
+    for (let i = 0; i < L; i++){ const p0 = P[(i - 1 + L) % L], p1 = P[i], p2 = P[(i + 1) % L], p3 = P[(i + 2) % L];
+      for (let k = 0; k < 24; k++){ const t = k / 24, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))); } }
+    out.push(out[0]); const ac = [0]; for (let i = 1; i < out.length; i++) ac.push(ac[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
+    return { p: out, ac, tot: ac[ac.length - 1] }; })();
   function kGeom(N, W){
+    const H = Math.round(W * PISTA.h / PISTA.w), sx = W / PISTA.w, sy = H / PISTA.h, L = pistaLinha;
+    const pt = i => { const d = (((i % N) + N) % N) / N * L.tot; let a = 1; while (a < L.ac.length - 1 && L.ac[a] < d) a++;
+      const f = (d - L.ac[a - 1]) / ((L.ac[a] - L.ac[a - 1]) || 1), x = L.p[a - 1][0] + (L.p[a][0] - L.p[a - 1][0]) * f, y = L.p[a - 1][1] + (L.p[a][1] - L.p[a - 1][1]) * f;
+      return { x: x * sx, y: y * sy }; };
+    return { H, W, pt, circuito: true };
+  }
+  function kGeomAntigo(N, W){
     const cols = Math.max(4, Math.min(8, Math.round(W / 150))), pad = 56, dx = (W - 2 * pad) / (cols - 1), dy = 92, rows = Math.ceil((N + 1) / cols), H = pad * 2 + (rows - 1) * dy + 36;
     const pt = i => { const r = Math.floor(i / cols); let c = i % cols; if (r % 2) c = cols - 1 - c; return { x: pad + c * dx, y: H - pad - r * dy }; };
     return { cols, rows, H, W, pt };
   }
   function kToken(id, e){
     const el = document.createElement('div'); el.className = 'tk'; el.dataset.id = id;
-    el.innerHTML = '<span class="sombra"></span>'+(e.foto_url ? '<img class="disc" style="--rc:'+esc(e.cor)+'" src="'+esc(e.foto_url)+'" alt="'+esc(e.nome)+'" title="'+esc(e.nome)+'">' : '<span class="disc" style="--rc:'+esc(e.cor)+'" title="'+esc(e.nome)+'">'+esc(e.tag)+'</span>');
+    el.innerHTML = '<span class="nm" style="--rc:'+esc(e.cor)+'"><b></b>'+esc(String(e.nome || '').trim().split(/\s+/)[0])+'</span><span class="sombra"></span>'+(e.foto_url ? '<img class="disc" style="--rc:'+esc(e.cor)+'" src="'+esc(e.foto_url)+'" alt="'+esc(e.nome)+'" title="'+esc(e.nome)+'">' : '<span class="disc" style="--rc:'+esc(e.cor)+'" title="'+esc(e.nome)+'">'+esc(e.tag)+'</span>');
     return el;
   }
   const kColocar = (t, ponto, off) => { t.xy = { x: ponto.x + (off || 0), y: ponto.y }; t.el.style.transform = 'translate('+t.xy.x+'px,'+t.xy.y+'px)'; };
   function kReempilhar(){
     const grupos = {};
     Object.values(K.tokens).forEach(t => { (grupos[t.tile] = grupos[t.tile] || []).push(t); });
-    Object.keys(grupos).forEach(ti => grupos[ti].forEach((t, j, arr) => kColocar(t, K.geo.pt(Number(ti)), (j - (arr.length - 1) / 2) * 26)));
+    Object.keys(grupos).forEach(ti => grupos[ti].forEach((t, j, arr) => { t.el.style.setProperty('--st', j); kColocar(t, K.geo.pt(Number(ti)), K.geo.circuito ? 0 : (j - (arr.length - 1) / 2) * 26); t.el.classList.toggle('esq', K.geo.circuito && t.xy.x > K.geo.W - 130); }));
   }
   function kPoeira(t){
     const mapa = $('#k-pista'); if (reduzMov() || !mapa || !t.xy) return;
@@ -1449,7 +1495,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const de = t.xy, para = { x: ponto.x, y: ponto.y };
     t.el.classList.remove('pulo');
     if (!reduzMov()){
-      const an = t.el.animate([{ transform: 'translate('+de.x+'px,'+de.y+'px)' }, { transform: 'translate('+((de.x+para.x)/2)+'px,'+(((de.y+para.y)/2)-30)+'px)', offset: .5 }, { transform: 'translate('+para.x+'px,'+para.y+'px)' }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
+      const an = t.el.animate([{ transform: 'translate('+de.x+'px,'+de.y+'px)' }, { transform: 'translate('+((de.x+para.x)/2)+'px,'+(((de.y+para.y)/2)-(K.geo && K.geo.circuito ? 0 : 30))+'px)', offset: .5 }, { transform: 'translate('+para.x+'px,'+para.y+'px)' }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
       try { await an.finished; } catch (e) {}
       t.xy = para; t.el.style.transform = 'translate('+para.x+'px,'+para.y+'px)'; an.cancel();
     } else kColocar(t, para, 0);
@@ -1481,8 +1527,8 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       '<div class="card"><div class="top"><div class="line">'+campChips()
       + '<div class="seg" role="group" aria-label="Tipo de corrida"><button type="button" data-modo="promotor" aria-pressed="'+(K.modo==='promotor')+'">Promotores</button><button type="button" data-modo="clinica" aria-pressed="'+(K.modo==='clinica')+'">Clínicas</button></div></div>'
       + '<div class="line"><span class="meta" id="k-hora" style="margin:0"></span><button class="btn ghost sm" type="button" id="k-tela">Tela cheia</button></div></div></div>'
-      + '<div class="mapa" id="k-pista"></div>'
-      + '<div class="two"><div class="card"><h2>Classificação</h2><div id="k-rank"></div></div><div class="card"><h2>Prêmios</h2><div id="k-prem"></div></div></div>';
+      + '<div class="k-palco"><div class="mapa" id="k-pista"></div><div class="card k-tv"><h2>Classificação</h2><div id="k-rank"></div></div></div>'
+      + '<div class="card"><h2>Prêmios</h2><div id="k-prem"></div></div>';
     const trocaCamp = id => { K.sel = id; K.key = ''; K.prev = null; K.ganVistos = null; $$('[data-camp]').forEach(x => x.setAttribute('aria-pressed', String(Number(x.dataset.camp) === id))); const sl = $('#k-camp'); if (sl) sl.value = K.camps.some(c => c.id === id && statusCamp(c)[0] === 'Encerrada') ? String(id) : ''; corridaAtualizar(); };
     $$('[data-camp]').forEach(b => b.addEventListener('click', () => trocaCamp(Number(b.dataset.camp))));
     { const sl = $('#k-camp'); if (sl) sl.addEventListener('change', e => { if (e.target.value) trocaCamp(Number(e.target.value)); }); }
@@ -1535,18 +1581,26 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     if (key !== K.key){
       K.key = key; K.tokens = {}; K.N = N;
       const g = kGeom(N, W); K.geo = g;
-      const pm = {}; casasP.forEach(x => { const pr = premios.find(p => p.id === x.premio_id); if (pr) pm[x.casa] = pr; });
-      let pts = ''; for (let i = 0; i <= N; i++){ const q = g.pt(i); pts += (i ? 'L' : 'M')+q.x.toFixed(1)+' '+q.y.toFixed(1); }
-      let html = '<svg class="estrada" width="'+W+'" height="'+g.H+'" viewBox="0 0 '+W+' '+g.H+'" aria-hidden="true"><path d="'+pts+'" fill="none" stroke="#b88a4a" stroke-width="66" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="'+pts+'" fill="none" stroke="#f4dba6" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/><path d="'+pts+'" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      for (let i = 0; i < Math.ceil(g.H / 300) * 2; i++) html += '<span class="nuvem" style="left:'+((i * 197) % Math.max(W - 90, 10))+'px;top:'+(30 + i * 190)+'px"></span>';
-      for (let i = 0; i <= N; i++){
+      const pm = {}; casasP.forEach(x => { const pr = premios.find(p => p.id === x.premio_id); if (pr) pm[x.casa] = Object.assign({}, pr, { rot: premioRot(pr, x) }); });
+      let html = '';
+      if (g.circuito){
+        for (let i = 1; i < N; i++){ const q = g.pt(i), pr = pm[i];
+          if (pr) html += '<div class="t bau pino '+esc(pr.tipo)+(casasGanhas.has(i) ? ' aberto' : '')+'" data-casa="'+i+'" title="Casa '+i+' · '+esc(pr.rot)+'" style="left:'+q.x+'px;top:'+q.y+'px">'+bauSvg(pr.tipo)+'</div><span class="rot pino '+esc(pr.tipo)+'" style="left:'+q.x+'px;top:'+(q.y - 46)+'px"><b>'+i+'</b> '+esc(pr.rot)+'</span>';
+          else html += '<span class="cz'+(i % 10 === 0 ? ' dez' : '')+'" style="left:'+q.x+'px;top:'+q.y+'px">'+(i % 10 === 0 ? i : '')+'</span>'; }
+        const q0 = g.pt(0), pf = pm[N]; html += '<span class="rot larg" style="left:'+q0.x+'px;top:'+(q0.y + 26)+'px">Largada · Chegada ('+N+')</span>';
+        if (pf) html += '<div class="t bau pino '+esc(pf.tipo)+(casasGanhas.has(N) ? ' aberto' : '')+'" data-casa="'+N+'" title="Casa '+N+' · '+esc(pf.rot)+'" style="left:'+(q0.x - 34)+'px;top:'+q0.y+'px">'+bauSvg(pf.tipo)+'</div><span class="rot pino '+esc(pf.tipo)+'" style="left:'+(q0.x - 34)+'px;top:'+(q0.y - 46)+'px"><b>'+N+'</b> '+esc(pf.rot)+'</span>';
+      }
+      let pts = ''; if (!g.circuito) for (let i = 0; i <= N; i++){ const q = g.pt(i); pts += (i ? 'L' : 'M')+q.x.toFixed(1)+' '+q.y.toFixed(1); }
+      if (!g.circuito) html += '<svg class="estrada" width="'+W+'" height="'+g.H+'" viewBox="0 0 '+W+' '+g.H+'" aria-hidden="true"><path d="'+pts+'" fill="none" stroke="#b88a4a" stroke-width="66" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/><path d="'+pts+'" fill="none" stroke="#f4dba6" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/><path d="'+pts+'" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      if (!g.circuito) for (let i = 0; i < Math.ceil(g.H / 300) * 2; i++) html += '<span class="nuvem" style="left:'+((i * 197) % Math.max(W - 90, 10))+'px;top:'+(30 + i * 190)+'px"></span>';
+      if (!g.circuito) for (let i = 0; i <= N; i++){
         const q = g.pt(i), pr = pm[i];
         if (i === 0) html += '<div class="t ini" style="left:'+q.x+'px;top:'+q.y+'px">GO</div>';
         else if (pr) html += '<div class="t bau '+esc(pr.tipo)+(casasGanhas.has(i) ? ' aberto' : '')+'" data-casa="'+i+'" title="'+esc(pr.nome)+'" style="left:'+q.x+'px;top:'+q.y+'px">'+bauSvg(pr.tipo)+'</div><span class="rot" style="left:'+q.x+'px;top:'+(q.y + 36)+'px">'+esc(pr.nome)+'</span>';
         else if (i === N) html += '<div class="t fim" style="left:'+q.x+'px;top:'+q.y+'px"></div><span class="rot" style="left:'+q.x+'px;top:'+(q.y + 40)+'px">Chegada</span>';
         else html += '<div class="t" style="left:'+q.x+'px;top:'+q.y+'px;--c:'+CORES_CASA[i % CORES_CASA.length]+'">'+i+'</div>';
       }
-      $('#k-pista').style.height = g.H+'px'; $('#k-pista').innerHTML = html;
+      $('#k-pista').classList.toggle('circuito', !!g.circuito); $('#k-pista').style.height = g.H+'px'; $('#k-pista').innerHTML = html;
       rank.forEach(r => { const id = r[idCol], t = { el: kToken(id, ents[id]), tile: tileDe(pontosAnt[id] != null ? pontosAnt[id] : r.pontos, N), xy: null }; K.tokens[id] = t; $('#k-pista').appendChild(t.el); });
       kReempilhar();
       if (!reduzMov() && Object.keys(pontosAnt).length) await sleep(350);
@@ -1561,18 +1615,19 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     await Promise.all(rank.map(r => { const id = r[idCol], p0 = pontosAnt[id] != null ? pontosAnt[id] : r.pontos; return p0 !== r.pontos && K.tokens[id] ? kAndar(K.tokens[id], p0, r.pontos) : null; }));
     rank.forEach(r => { const t = K.tokens[r[idCol]]; if (t) t.tile = tileDe(r.pontos, N); });
     kReempilhar();
-    K.prev = {}; rank.forEach(r => { K.prev[r[idCol]] = r.pontos; });
+    K.prev = {}; rank.forEach(r => { K.prev[r[idCol]] = r.pontos; const t = K.tokens[r[idCol]], b = t && t.el.querySelector('.nm b'); if (b) b.textContent = r.posicao; if (t) t.el.style.zIndex = 50 - Math.min(r.posicao, 45); });
 
     // classificação
+    const lider = rank.length ? rank[0].pontos : 0;
     $('#k-rank').innerHTML = rank.map(r => { const e = ents[r[idCol]]; const fim = c.voltas_max && r.pontos >= c.voltas_max * N;
-      return '<div class="rk"><span class="pos">'+r.posicao+'º</span><span class="dot" style="background:'+esc(e.cor)+'"></span><div><b>'+esc(e.nome)+'</b><p class="meta">'+esc(e.sub)+' · volta '+r.volta+', casa '+r.casa_na_volta+(fim?' · terminou':'')+'</p></div><span class="pts">'+r.pontos+' <span class="meta">pts</span></span></div>'; }).join('')
+      return '<div class="rk"><span class="pos" style="--rc:'+esc(e.cor)+'">'+r.posicao+'</span><span class="dot" style="background:'+esc(e.cor)+'"></span><div><b>'+esc(e.nome)+'</b><p class="meta">'+esc(e.sub)+' · volta '+r.volta+', casa '+r.casa_na_volta+(fim?' · terminou':'')+'</p></div><span class="pts">'+r.pontos+' <span class="meta">pts</span>'+(r.pontos < lider ? '<small class="gap">−'+(lider - r.pontos)+'</small>' : '')+'</span></div>'; }).join('')
       || '<div class="empty">Ninguém participa desta campanha ainda.</div>';
 
     // prêmios
     $('#k-prem').innerHTML = casasP.slice().sort((a, b) => a.casa - b.casa).map(x => {
       const pr = premios.find(p => p.id === x.premio_id) || { nome: '?', tipo: 'prata' };
       const gs = gan.filter(g => g.casa_premio_id === x.id).sort((a, b) => a.volta - b.volta);
-      return '<div class="item" style="grid-template-columns:minmax(0,1fr)"><div class="line"><span class="badge '+esc(pr.tipo)+'">'+esc(pr.tipo)+'</span><b>Casa '+x.casa+'</b><span>'+esc(pr.nome)+'</span></div>'
+      return '<div class="item" style="grid-template-columns:minmax(0,1fr)"><div class="line"><span class="badge '+esc(pr.tipo)+'">'+esc(pr.tipo)+'</span><b>Casa '+x.casa+'</b><span>'+esc(premioRot(pr, x))+'</span></div>'
         + (gs.length ? gs.map(g => { const e = ents[g.alvo_id] || { nome: '#'+g.alvo_id };
             return '<div class="line"><span>'+esc(e.nome)+(g.volta > 1 ? ' <span class="meta">(volta '+g.volta+')</span>' : '')+'</span>'
               + (g.pendente_revisao ? '<span class="chip off">Revisar</span>' : '')
