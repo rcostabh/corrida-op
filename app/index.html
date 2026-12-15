@@ -1019,7 +1019,7 @@ li:first-child>.ag-i{border-top:0}
     const rs = await Promise.all([
       sb.from('lancamento_campanhas').select('status, motivo_cancelamento, lancamentos!inner(id, promotor_id, clinica_id, tipo_id, quantidade, valor, data_ref, criado_em, criado_por)').eq('campanha_id', c.id).eq('lancamentos.promotor_id', uid),
       sb.from('regras_pontuacao').select('*').eq('campanha_id', c.id), sb.from('tipos_lancamento').select('id, nome, usa_valor'),
-      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('usuarios').select('id, nome, papel, cargo, cargos_extra').eq('id', uid)]);
+      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('participantes').select('id, nome, papel, cargo, cargos_extra').eq('id', uid)]);
     const er = rs.find(r => r.error); if (er){ corpo.innerHTML = '<div class="err">'+esc(msgErro(er.error))+'</div>'; return; }
     const ls = rs[0].data.map(x => Object.assign({ status: x.status, motivo_cancelamento: x.motivo_cancelamento }, x.lancamentos)).sort((a, b) => a.data_ref < b.data_ref ? 1 : a.data_ref > b.data_ref ? -1 : b.id - a.id);
     const regras = rs[1].data, tipos = rs[2].data, autos = rs[3].data, u = rs[4].data[0] || {};

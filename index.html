@@ -730,6 +730,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.53.3', '2026-12-15', 'Corrida: os nomes de todas as gerentes aparecem no ranking das Gerentes (antes cada gerente via só o próprio nome).'],
     ['1.53.2', '2026-12-15', 'Corrida: o quadro de classificação ao lado da pista voltou a ter fundo escuro (tinha ficado claro, com textos quase invisíveis, desde a 1.53.0). Pontos maiores e em amarelo, para ler de longe.'],
     ['1.53.1', '2026-12-14', 'Cadastro de pessoas: com o cargo Recepção, o campo "Também atua como" some (recepcionista é só recepcionista). A mensagem de erro do formulário some assim que algum campo é corrigido.'],
     ['1.53.0', '2026-12-14', 'Corrida: clicar no nome na classificação (ou no participante na pista) abre o extrato de pontos, com quanto cada tipo de lançamento rendeu, a regra usada e a lista de lançamentos (dia e hora). Dá para corrigir ou excluir um lançamento ali mesmo, com motivo.'],
@@ -1595,7 +1596,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const rs = await Promise.all([
       sb.from('lancamento_campanhas').select('status, motivo_cancelamento, lancamentos!inner(id, promotor_id, clinica_id, tipo_id, quantidade, valor, data_ref, criado_em, criado_por)').eq('campanha_id', c.id).eq('lancamentos.promotor_id', uid),
       sb.from('regras_pontuacao').select('*').eq('campanha_id', c.id), sb.from('tipos_lancamento').select('id, nome, usa_valor'),
-      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('usuarios').select('id, nome, papel, cargo, cargos_extra').eq('id', uid)]);
+      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('participantes').select('id, nome, papel, cargo, cargos_extra').eq('id', uid)]);
     const er = rs.find(r => r.error); if (er){ corpo.innerHTML = '<div class="err">'+esc(msgErro(er.error))+'</div>'; return; }
     const ls = rs[0].data.map(x => Object.assign({ status: x.status, motivo_cancelamento: x.motivo_cancelamento }, x.lancamentos)).sort((a, b) => a.data_ref < b.data_ref ? 1 : a.data_ref > b.data_ref ? -1 : b.id - a.id);
     const regras = rs[1].data, tipos = rs[2].data, autos = rs[3].data, u = rs[4].data[0] || {};
@@ -1687,12 +1688,20 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const rs = await Promise.all([
       sb.from(view).select('*').eq('campanha_id', c.id).order('ordem'),
       sb.from('casas_premio').select('*').eq('campanha_id', c.id).eq('para', modo),
-      sb.from('premios').select('*'), sb.from('usuarios').select('*'), sb.from('clinicas').select('*'), sb.from('vinculos_clinica').select('*')]);
-    const er = rs.map(r => r.error).find(Boolean);
+      sb.from('premios').select('*'), sb.from('clinicas').select('*')]);
+    let er = rs.map(r => r.error).find(Boolean);
     if (tk !== K.tk || !$('#k-pista')) return;
     if (er){ $('#k-rank').innerHTML = '<div class="err">'+esc(msgErro(er))+'</div>'; return; }
-    const rank = rs[0].data, casasP = rs[1].data, premios = rs[2].data, usu = rs[3].data, cls = rs[4].data;
-    const vcs = rs[5].data.filter(v => !v.fim);
+    const rank = rs[0].data, casasP = rs[1].data, premios = rs[2].data, cls = rs[3].data;
+    // Nomes e clínicas só de quem está na corrida. "participantes" mostra nome, foto e cargo de qualquer participante,
+    // inclusive para a gerente (que não enxerga o cadastro completo das outras gerentes).
+    let usu = [], vcs = [];
+    if (modo === 'promotor' && rank.length){
+      const ids = rank.map(r => r.promotor_id);
+      const r2 = await Promise.all([sb.from('participantes').select('*').in('id', ids), sb.from('vinculos_clinica').select('*').in('usuario_id', ids).is('fim', null)]);
+      if (tk !== K.tk || !$('#k-pista')) return;
+      usu = r2[0].data || []; vcs = r2[1].data || [];
+    }
     let gan = [];
     if (casasP.length){ const g = await sb.from('ganhadores').select('*').in('casa_premio_id', casasP.map(x => x.id)); if (tk !== K.tk) return; if (!g.error) gan = g.data; }
 
@@ -1700,7 +1709,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     rank.forEach((r, i) => {
       const id = r[idCol];
       if (modo === 'promotor'){ const u = usu.find(x => x.id === id) || {}; const v = vcs.find(x => x.usuario_id === id); const cl = v && cls.find(x => x.id === v.clinica_id);
-        ents[id] = { nome: u.nome || '#'+id, tag: iniciais(u.nome), sub: (cl ? cl.sigla : '') + (u.cargo ? ' · '+u.cargo : ''), cor: PALETA[i % PALETA.length], foto_url: u.foto_url }; }
+        ents[id] = { nome: u.nome || '#'+id, tag: iniciais(u.nome), sub: (cl ? cl.sigla : '') + (u.cargo ? ' · '+u.cargo : u.papel === 'gerente' ? ' · Gerente' : ''), cor: PALETA[i % PALETA.length], foto_url: u.foto_url }; }
       else { const cl = cls.find(x => x.id === id) || {}; ents[id] = { nome: cl.nome || '#'+id, tag: cl.sigla || '?', sub: cl.sigla || '', cor: cl.cor || PALETA[i % PALETA.length] }; }
     });
 
