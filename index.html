@@ -151,15 +151,16 @@ input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;paddi
 .ex-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.ex-top h2{margin:0}
 .ex-tot{font-size:15px;margin:10px 0}.ex-tot b{font:800 28px var(--font-display);color:var(--accent)}
 .ex-res{width:100%;border-collapse:collapse;font-size:13px}.ex-res th,.ex-res td{padding:6px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top}.ex-res thead th{border-top:0;color:var(--muted);font-weight:600}
-.ex-f{margin-top:8px;padding:12px;background:var(--surface-2);border-radius:12px}.ex-lis .item{grid-template-columns:minmax(0,1fr) auto}.ex-lis .ex-form{grid-column:1/-1}color:#e9edf2;border:1px solid rgba(255,255,255,.06)}
+.ex-f{margin-top:8px;padding:12px;background:var(--surface-2);border-radius:12px}.ex-lis .item{grid-template-columns:minmax(0,1fr) auto}.ex-lis .ex-form{grid-column:1/-1}
+.k-tv{background:#0d1117;color:#e9edf2;border:1px solid rgba(255,255,255,.06)}
 .k-tv h2{color:#fff;letter-spacing:.04em;text-transform:uppercase;font-size:14px}
 .k-tv .rk{border-top-color:rgba(255,255,255,.07);grid-template-columns:30px 4px minmax(0,1fr) auto;padding:8px 0}
 .k-tv .rk .pos{display:grid;place-items:center;height:28px;border-radius:6px;background:var(--rc,#333);color:#fff;font-size:14px}
 .k-tv .rk .dot{width:4px;height:28px;border-radius:2px}
 .k-tv .rk .meta{color:#8b95a3}
-.k-tv .rk .pts{font-size:16px;color:#fff;display:grid;justify-items:end;line-height:1.1}
-.k-tv .rk .pts .meta{font-size:11px}
-.k-tv .rk .gap{font:600 11px var(--font-body);color:#f2a65a}
+.k-tv .rk .pts{font:800 26px var(--font-display);color:#ffd34d;display:grid;justify-items:end;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(0,0,0,.5);min-width:56px}
+.k-tv .rk .pts .meta{font:700 11px var(--font-body);color:#cfd6df;letter-spacing:.06em;text-transform:uppercase}
+.k-tv .rk .gap{font:700 12px var(--font-body);color:#ff9d5c;margin-top:2px}
 .t{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 17px var(--font-display);text-shadow:0 1px 2px rgba(0,0,0,.35);
   background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.85) 0 11%,rgba(255,255,255,0) 12%),radial-gradient(circle at 50% 38%,var(--c),color-mix(in srgb,var(--c) 68%,#000));
   box-shadow:0 5px 0 rgba(0,0,0,.22),inset 0 -5px 8px rgba(0,0,0,.18),inset 0 3px 4px rgba(255,255,255,.35)}
@@ -729,6 +730,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.53.2', '2026-12-15', 'Corrida: o quadro de classificação ao lado da pista voltou a ter fundo escuro (tinha ficado claro, com textos quase invisíveis, desde a 1.53.0). Pontos maiores e em amarelo, para ler de longe.'],
     ['1.53.1', '2026-12-14', 'Cadastro de pessoas: com o cargo Recepção, o campo "Também atua como" some (recepcionista é só recepcionista). A mensagem de erro do formulário some assim que algum campo é corrigido.'],
     ['1.53.0', '2026-12-14', 'Corrida: clicar no nome na classificação (ou no participante na pista) abre o extrato de pontos, com quanto cada tipo de lançamento rendeu, a regra usada e a lista de lançamentos (dia e hora). Dá para corrigir ou excluir um lançamento ali mesmo, com motivo.'],
     ['1.52.1', '2026-12-14', 'Prêmios: nova tabela Prêmios por cargo, com uma coluna por campanha em andamento (Teles, Divulgadoras, Gerentes, Recepção) e uma linha por casa premiada, para preencher o valor em reais de cada uma de uma vez.'],
