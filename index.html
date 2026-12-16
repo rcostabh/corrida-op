@@ -730,6 +730,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.54.1', '2026-12-16', 'Extrato de pontos: a venda total diária aparece dia por dia (valor do dia e pontos do dia), deixando claro que os dias não se somam.'],
     ['1.54.0', '2026-12-16', 'Corrida das Teles: as visitas e vendas das teles de BH contam sozinhas pela agenda (paciente que veio = visita, 1 casa a cada 5; Fechou = venda de início, 2 casas; Fechou com NUV = NUV + início, 5 casas). A gerente não lança mais visitas e vendas para as teles de BH; os outros tipos (raspagem, clareamento, documentação) continuam. O extrato mostra esses itens automáticos.'],
     ['1.53.3', '2026-12-15', 'Corrida: os nomes de todas as gerentes aparecem no ranking das Gerentes (antes cada gerente via só o próprio nome).'],
     ['1.53.2', '2026-12-15', 'Corrida: o quadro de classificação ao lado da pista voltou a ter fundo escuro (tinha ficado claro, com textos quase invisíveis, desde a 1.53.0). Pontos maiores e em amarelo, para ler de longe.'],
@@ -1611,11 +1612,13 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
         const a = autos.find(x => AUTO_NOME[x.tipo] === nome); q = a ? Number(a.qtd) : 0; pts = r.modo === 'ocorrencia' ? Math.round(q * r.pontos) : Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
       else pts = ptsRegra(r, qtd, val, div, Object.values(dias));
       if (!auto && !v.length) return null;
-      return { nome, regra: regraTxt(r)+(r.div_passo != null && div ? ' (divulgador/gerente: '+r.div_pontos+' a cada '+Number(r.div_passo)+')' : ''), qtd: q, val, pts, usaValor: (tipos.find(t => t.id === r.tipo_id) || {}).usa_valor, auto }; }).filter(Boolean);
+      // Faixa por dia: mostra cada dia separado (valor do dia e pontos do dia), porque os dias não se somam.
+      const porDia = r.modo === 'faixa' ? Object.keys(dias).sort().map(d => ({ d, v: dias[d], p: (r.faixas || []).reduce((m, f) => dias[d] > Number(f.acima) ? Math.max(m, Number(f.pontos)) : m, 0) })) : null;
+      return { porDia, nome, regra: regraTxt(r)+(r.div_passo != null && div ? ' (divulgador/gerente: '+r.div_pontos+' a cada '+Number(r.div_passo)+')' : ''), qtd: q, val, pts, usaValor: (tipos.find(t => t.id === r.tipo_id) || {}).usa_valor, auto }; }).filter(Boolean);
     const total = linhas.reduce((t, x) => t + x.pts, 0);
     corpo.innerHTML = '<div class="ex-tot"><b>'+total+'</b> casas'+(c.voltas_max && total > c.voltas_max * c.casas ? ' <span class="meta">(limite da campanha: '+(c.voltas_max * c.casas)+')</span>' : '')+'</div>'
       + '<table class="ex-res"><thead><tr><th>O quê</th><th>Lançado</th><th>Regra</th><th style="text-align:right">Casas</th></tr></thead><tbody>'
-      + (linhas.map(x => '<tr><td>'+esc(x.nome)+'</td><td>'+(x.usaValor ? brl(x.val) : Number(x.qtd).toLocaleString('pt-BR'))+'</td><td class="meta">'+esc(x.regra)+'</td><td style="text-align:right"><b>'+x.pts+'</b></td></tr>').join('') || '<tr><td colspan="4" class="meta">Nada lançado ainda.</td></tr>')+'</tbody></table>'
+      + (linhas.map(x => '<tr><td>'+esc(x.nome)+'</td><td>'+(x.porDia ? x.porDia.map(z => dBR(z.d).slice(0, 5)+': '+brl(z.v)+' → <b>'+z.p+'</b>').join('<br>') : x.usaValor ? brl(x.val) : Number(x.qtd).toLocaleString('pt-BR'))+'</td><td class="meta">'+esc(x.regra)+'</td><td style="text-align:right"><b>'+x.pts+'</b></td></tr>').join('') || '<tr><td colspan="4" class="meta">Nada lançado ainda.</td></tr>')+'</tbody></table>'
       + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir. Para mudar, corrija a agenda ou o lançamento diário.</p>' : '')
       + '<h3 style="margin:16px 0 6px">Lançamentos</h3><ul class="items ex-lis">'
       + (ls.map(l => '<li class="item" data-exl="'+l.id+'"><div><b>'+esc(tn(l.tipo_id))+'</b> · '+(l.valor != null ? brl(l.valor) : 'qtd '+Number(l.quantidade))+(l.status !== 'valido' ? ' <span class="chip off">cancelado</span>' : '')
