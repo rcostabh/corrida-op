@@ -290,7 +290,7 @@ li:first-child>.ag-i{border-top:0}
   };
   const guarda = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 
-  const VERSAO = '2026-12-14 · extrato de pontos na corrida';
+  const VERSAO = '2026-12-16 · teles de BH pontuam pela agenda';
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
     let recarregou = false;
@@ -1029,7 +1029,8 @@ li:first-child>.ag-i{border-top:0}
     const linhas = regras.map(r => { const v = ls.filter(l => l.status === 'valido' && l.tipo_id === r.tipo_id), qtd = v.reduce((t, l) => t + Number(l.quantidade), 0), val = v.reduce((t, l) => t + Number(l.valor || 0), 0);
       const dias = {}; v.forEach(l => { dias[l.data_ref] = (dias[l.data_ref] || 0) + Number(l.valor || 0); });
       const nome = tn(r.tipo_id), auto = /automático/.test(nome); let q = qtd, pts;
-      if (auto){ const a = autos.find(x => (x.tipo === 'visitas') === /visitas/i.test(nome)); q = a ? Number(a.qtd) : 0; pts = Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
+      if (auto){ const AUTO_NOME = { visitas: 'Visitas da equipe (automático)', vendas: 'Vendas das teles de BH (automático)', tele_visitas: 'Visitas da agenda (automático)', tele_inicio: 'Vendas de início da agenda (automático)', tele_nuv: 'Vendas NUV + início da agenda (automático)' };
+        const a = autos.find(x => AUTO_NOME[x.tipo] === nome); q = a ? Number(a.qtd) : 0; pts = r.modo === 'ocorrencia' ? Math.round(q * r.pontos) : Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
       else pts = ptsRegra(r, qtd, val, div, Object.values(dias));
       if (!auto && !v.length) return null;
       return { nome, regra: regraTxt(r)+(r.div_passo != null && div ? ' (divulgador/gerente: '+r.div_pontos+' a cada '+Number(r.div_passo)+')' : ''), qtd: q, val, pts, usaValor: (tipos.find(t => t.id === r.tipo_id) || {}).usa_valor, auto }; }).filter(Boolean);
@@ -1037,7 +1038,7 @@ li:first-child>.ag-i{border-top:0}
     corpo.innerHTML = '<div class="ex-tot"><b>'+total+'</b> casas'+(c.voltas_max && total > c.voltas_max * c.casas ? ' <span class="meta">(limite da campanha: '+(c.voltas_max * c.casas)+')</span>' : '')+'</div>'
       + '<table class="ex-res"><thead><tr><th>O quê</th><th>Lançado</th><th>Regra</th><th style="text-align:right">Casas</th></tr></thead><tbody>'
       + (linhas.map(x => '<tr><td>'+esc(x.nome)+'</td><td>'+(x.usaValor ? brl(x.val) : Number(x.qtd).toLocaleString('pt-BR'))+'</td><td class="meta">'+esc(x.regra)+'</td><td style="text-align:right"><b>'+x.pts+'</b></td></tr>').join('') || '<tr><td colspan="4" class="meta">Nada lançado ainda.</td></tr>')+'</tbody></table>'
-      + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir.</p>' : '')
+      + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir. Para mudar, corrija a agenda ou o lançamento diário.</p>' : '')
       + '<h3 style="margin:16px 0 6px">Lançamentos</h3><ul class="items ex-lis">'
       + (ls.map(l => '<li data-exl="'+l.id+'"><div><b>'+esc(tn(l.tipo_id))+'</b> · '+(l.valor != null ? brl(l.valor) : 'qtd '+Number(l.quantidade))+(l.status !== 'valido' ? ' <span class="chip off">cancelado</span>' : '')
         + '<div class="meta">Dia '+dBR(l.data_ref)+' · lançado em '+new Date(l.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })+(l.status !== 'valido' && l.motivo_cancelamento ? ' · motivo: '+esc(l.motivo_cancelamento) : '')+'</div></div>'
@@ -1289,6 +1290,15 @@ li:first-child>.ag-i{border-top:0}
       + '<div class="err" id="n-err" role="alert"></div><button class="btn block" type="submit" id="n-btn">Lançar</button></form></div>'
       + '<div class="card"><h2>Lançamentos da clínica</h2><p class="sub">Últimos 30 dias. Correções só até 7 dias depois da data do lançamento.</p><div id="l-lista"><p class="sub">Carregando...</p></div></div>';
     $('#n-tipo').addEventListener('change', e => { const o = e.target.selectedOptions[0]; $('#w-valor').hidden = !(o && o.dataset.v === '1'); });
+    // Teles de BH: visitas e vendas contam sozinhas pela agenda; a gerente não lança esses tipos para elas.
+    const TELE_AUTO = ['Visita na clínica', 'Venda de início', 'Venda da NUV', 'Venda NUV + início'];
+    const teleSync = () => { const pid = Number($('#n-prom').value), pe = L.pess.find(x => x.id === pid) || {};
+      const bloq = eu.papel === 'gerente' && (pe.cargo === 'Tele BH' || (pe.cargos_extra || []).includes('Tele BH'));
+      $$('#n-tipo option').forEach(o => { const t = L.tipos.find(x => x.id === Number(o.value)); o.disabled = !!(bloq && t && TELE_AUTO.includes(t.nome)); });
+      if (bloq && $('#n-tipo').selectedOptions[0] && $('#n-tipo').selectedOptions[0].disabled) $('#n-tipo').value = '';
+      let h = $('#n-tele-aviso'); if (!h){ h = document.createElement('p'); h.id = 'n-tele-aviso'; h.className = 'meta'; $('#n-tipo').closest('label').after(h); }
+      h.textContent = bloq ? 'Tele de BH: visitas e vendas contam sozinhas pela agenda. Aqui só os outros tipos (raspagem, clareamento, documentação).' : ''; h.hidden = !bloq; };
+    $('#n-prom').addEventListener('change', teleSync);
     $('#f-lanc').addEventListener('submit', lancarSalvar);
     $('#l-lista').addEventListener('click', lancClique);
     lancLista();

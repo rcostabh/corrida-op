@@ -730,6 +730,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.54.0', '2026-12-16', 'Corrida das Teles: as visitas e vendas das teles de BH contam sozinhas pela agenda (paciente que veio = visita, 1 casa a cada 5; Fechou = venda de início, 2 casas; Fechou com NUV = NUV + início, 5 casas). A gerente não lança mais visitas e vendas para as teles de BH; os outros tipos (raspagem, clareamento, documentação) continuam. O extrato mostra esses itens automáticos.'],
     ['1.53.3', '2026-12-15', 'Corrida: os nomes de todas as gerentes aparecem no ranking das Gerentes (antes cada gerente via só o próprio nome).'],
     ['1.53.2', '2026-12-15', 'Corrida: o quadro de classificação ao lado da pista voltou a ter fundo escuro (tinha ficado claro, com textos quase invisíveis, desde a 1.53.0). Pontos maiores e em amarelo, para ler de longe.'],
     ['1.53.1', '2026-12-14', 'Cadastro de pessoas: com o cargo Recepção, o campo "Também atua como" some (recepcionista é só recepcionista). A mensagem de erro do formulário some assim que algum campo é corrigido.'],
@@ -1606,7 +1607,8 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const linhas = regras.map(r => { const v = ls.filter(l => l.status === 'valido' && l.tipo_id === r.tipo_id), qtd = v.reduce((t, l) => t + Number(l.quantidade), 0), val = v.reduce((t, l) => t + Number(l.valor || 0), 0);
       const dias = {}; v.forEach(l => { dias[l.data_ref] = (dias[l.data_ref] || 0) + Number(l.valor || 0); });
       const nome = tn(r.tipo_id), auto = /automático/.test(nome); let q = qtd, pts;
-      if (auto){ const a = autos.find(x => (x.tipo === 'visitas') === /visitas/i.test(nome)); q = a ? Number(a.qtd) : 0; pts = Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
+      if (auto){ const AUTO_NOME = { visitas: 'Visitas da equipe (automático)', vendas: 'Vendas das teles de BH (automático)', tele_visitas: 'Visitas da agenda (automático)', tele_inicio: 'Vendas de início da agenda (automático)', tele_nuv: 'Vendas NUV + início da agenda (automático)' };
+        const a = autos.find(x => AUTO_NOME[x.tipo] === nome); q = a ? Number(a.qtd) : 0; pts = r.modo === 'ocorrencia' ? Math.round(q * r.pontos) : Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
       else pts = ptsRegra(r, qtd, val, div, Object.values(dias));
       if (!auto && !v.length) return null;
       return { nome, regra: regraTxt(r)+(r.div_passo != null && div ? ' (divulgador/gerente: '+r.div_pontos+' a cada '+Number(r.div_passo)+')' : ''), qtd: q, val, pts, usaValor: (tipos.find(t => t.id === r.tipo_id) || {}).usa_valor, auto }; }).filter(Boolean);
@@ -1614,7 +1616,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     corpo.innerHTML = '<div class="ex-tot"><b>'+total+'</b> casas'+(c.voltas_max && total > c.voltas_max * c.casas ? ' <span class="meta">(limite da campanha: '+(c.voltas_max * c.casas)+')</span>' : '')+'</div>'
       + '<table class="ex-res"><thead><tr><th>O quê</th><th>Lançado</th><th>Regra</th><th style="text-align:right">Casas</th></tr></thead><tbody>'
       + (linhas.map(x => '<tr><td>'+esc(x.nome)+'</td><td>'+(x.usaValor ? brl(x.val) : Number(x.qtd).toLocaleString('pt-BR'))+'</td><td class="meta">'+esc(x.regra)+'</td><td style="text-align:right"><b>'+x.pts+'</b></td></tr>').join('') || '<tr><td colspan="4" class="meta">Nada lançado ainda.</td></tr>')+'</tbody></table>'
-      + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir.</p>' : '')
+      + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir. Para mudar, corrija a agenda ou o lançamento diário.</p>' : '')
       + '<h3 style="margin:16px 0 6px">Lançamentos</h3><ul class="items ex-lis">'
       + (ls.map(l => '<li class="item" data-exl="'+l.id+'"><div><b>'+esc(tn(l.tipo_id))+'</b> · '+(l.valor != null ? brl(l.valor) : 'qtd '+Number(l.quantidade))+(l.status !== 'valido' ? ' <span class="chip off">cancelado</span>' : '')
         + '<div class="meta">Dia '+dBR(l.data_ref)+' · lançado em '+new Date(l.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })+(l.status !== 'valido' && l.motivo_cancelamento ? ' · motivo: '+esc(l.motivo_cancelamento) : '')+'</div></div>'
@@ -1823,8 +1825,17 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       + '<select id="l-fclin" aria-label="Filtrar por clínica" style="width:auto">'+clinOpcoes(L.clin, L.filtroClin, 'Todas as clínicas')+'</select>'
       + '<select id="l-fdias" aria-label="Período" style="width:auto">'+[7,30,90].map(d => '<option value="'+d+'"'+(d===L.dias?' selected':'')+'>Últimos '+d+' dias</option>').join('')+'</select></div></div>'
       + '<div id="l-lista" style="margin-top:8px"><p class="sub">Carregando...</p></div></div>';
-    $('#n-clin').addEventListener('change', e => { $('#n-prom').innerHTML = lancOpcPromotores(Number(e.target.value)); });
+    $('#n-clin').addEventListener('change', e => { $('#n-prom').innerHTML = lancOpcPromotores(Number(e.target.value)); teleSync(); });
     $('#n-tipo').addEventListener('change', e => { const o = e.target.selectedOptions[0]; $('#w-valor').hidden = !(o && o.dataset.v === '1'); });
+    // Teles de BH: visitas e vendas contam sozinhas pela agenda; a gerente não lança esses tipos para elas.
+    const TELE_AUTO = ['Visita na clínica', 'Venda de início', 'Venda da NUV', 'Venda NUV + início'];
+    const teleSync = () => { const pid = Number($('#n-prom').value), pe = L.usu.find(x => x.id === pid) || {};
+      const bloq = eu.papel === 'gerente' && (pe.cargo === 'Tele BH' || (pe.cargos_extra || []).includes('Tele BH'));
+      $$('#n-tipo option').forEach(o => { const t = L.tipos.find(x => x.id === Number(o.value)); o.disabled = !!(bloq && t && TELE_AUTO.includes(t.nome)); });
+      if (bloq && $('#n-tipo').selectedOptions[0] && $('#n-tipo').selectedOptions[0].disabled) $('#n-tipo').value = '';
+      let h = $('#n-tele-aviso'); if (!h){ h = document.createElement('p'); h.id = 'n-tele-aviso'; h.className = 'meta'; $('#n-tipo').closest('label').after(h); }
+      h.textContent = bloq ? 'Tele de BH: visitas e vendas contam sozinhas pela agenda. Aqui só os outros tipos (raspagem, clareamento, documentação).' : ''; h.hidden = !bloq; };
+    $('#n-prom').addEventListener('change', teleSync);
     $('#f-lanc').addEventListener('submit', lancarSalvar);
     $('#l-fclin').addEventListener('change', e => { if (clinSelectInat(e.target, L.clin, 'Todas as clínicas')) return; L.filtroClin = e.target.value; L.acao = null; lancLista(); });
     $('#l-fdias').addEventListener('change', e => { L.dias = Number(e.target.value); L.acao = null; lancLista(); });
