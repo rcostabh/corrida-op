@@ -6,3 +6,8 @@
 -- Cache em campanha_auto_qtd (atualizar_pontos_auto, cron a cada 5 min). Funções: _eh_tele_bh, _tele_agenda_qtd.
 -- lancar(): gerente não lança Visita na clínica / Venda de início / Venda da NUV / Venda NUV + início para Tele BH.
 -- Lançamentos antigos desses tipos para Tele BH na campanha 4 foram cancelados (motivo registrado, auditoria usuario 1).
+
+-- 16/12/2026 (migration gerente_vendas_divulgadoras_auto): campanha 3 (Gerentes), origem 'local':
+--   div_inicio / div_nuv = vendas lançadas (válidas) para divulgadores (papel promotor, cargo ou extra Divulgador) nas clínicas da gerente,
+--   no período da campanha. "Venda NUV + início" conta nas duas. Pontos iguais às regras de Venda de início / Venda da NUV da campanha 3.
+--   Lançamentos de venda que as gerentes tinham feito para si (cópias) na campanha 3 foram cancelados (motivo registrado).
