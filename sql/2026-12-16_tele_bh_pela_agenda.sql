@@ -1,0 +1,8 @@
+-- Aplicado em 16/12/2026 (migrations tele_bh_pontos_pela_agenda, lancar_bloqueia_tele_bh, auto_qtd_tipos_tele).
+-- Teles de BH (cargo ou cargo extra "Tele BH"): na campanha 4 (Natal · Teles e Promotores) visitas e vendas vêm da agenda:
+--   tele_visitas = paciente veio (atendido, fechado, ou não fechou por motivo diferente de "Paciente não compareceu"; sem retornos) -> 1 casa a cada 5
+--   tele_inicio  = Fechou (sem NUV), pela data da venda -> 2 casas cada
+--   tele_nuv     = Fechou com NUV, pela data da venda -> 5 casas cada
+-- Cache em campanha_auto_qtd (atualizar_pontos_auto, cron a cada 5 min). Funções: _eh_tele_bh, _tele_agenda_qtd.
+-- lancar(): gerente não lança Visita na clínica / Venda de início / Venda da NUV / Venda NUV + início para Tele BH.
+-- Lançamentos antigos desses tipos para Tele BH na campanha 4 foram cancelados (motivo registrado, auditoria usuario 1).
