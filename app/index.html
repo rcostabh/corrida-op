@@ -290,7 +290,7 @@ li:first-child>.ag-i{border-top:0}
   };
   const guarda = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 
-  const VERSAO = '2026-12-16 · vendas das divulgadoras contam para a gerente';
+  const VERSAO = '2026-12-17 · NUV das gerentes pelo relatório';
   if ('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
     let recarregou = false;
@@ -1029,7 +1029,7 @@ li:first-child>.ag-i{border-top:0}
     const linhas = regras.map(r => { const v = ls.filter(l => l.status === 'valido' && l.tipo_id === r.tipo_id), qtd = v.reduce((t, l) => t + Number(l.quantidade), 0), val = v.reduce((t, l) => t + Number(l.valor || 0), 0);
       const dias = {}; v.forEach(l => { dias[l.data_ref] = (dias[l.data_ref] || 0) + Number(l.valor || 0); });
       const nome = tn(r.tipo_id), auto = /automático/.test(nome); let q = qtd, pts;
-      if (auto){ const AUTO_NOME = { visitas: 'Visitas da equipe (automático)', vendas: 'Vendas das teles de BH (automático)', tele_visitas: 'Visitas da agenda (automático)', tele_inicio: 'Vendas de início da agenda (automático)', tele_nuv: 'Vendas NUV + início da agenda (automático)', div_inicio: 'Vendas de início das divulgadoras (automático)', div_nuv: 'Vendas da NUV das divulgadoras (automático)' };
+      if (auto){ const AUTO_NOME = { visitas: 'Visitas da equipe (automático)', vendas: 'Vendas das teles de BH (automático)', nuv_bh: 'NUV das teles de BH (automático)', tele_visitas: 'Visitas da agenda (automático)', tele_inicio: 'Vendas de início da agenda (automático)', tele_nuv: 'Vendas NUV + início da agenda (automático)', div_inicio: 'Vendas de início das divulgadoras (automático)', div_nuv: 'Vendas NUV assinadas da clínica (automático)' };
         const a = autos.find(x => AUTO_NOME[x.tipo] === nome); q = a ? Number(a.qtd) : 0; pts = r.modo === 'ocorrencia' ? Math.round(q * r.pontos) : Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
       else pts = ptsRegra(r, qtd, val, div, Object.values(dias));
       if (!auto && !v.length) return null;

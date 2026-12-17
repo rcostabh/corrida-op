@@ -730,6 +730,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.54.3', '2026-12-17', 'Corrida das Gerentes: a venda da NUV vem das assinaturas do relatório da NUV (voucher da clínica), 3 pontos cada; a gerente não lança mais NUV. Extrato mostra "Vendas NUV assinadas da clínica". Paloma: vendas das teles de BH 1 a cada 3 e cada NUV das teles de BH (agenda) vale 3.'],
     ['1.54.2', '2026-12-16', 'Corrida das Gerentes: as vendas lançadas para as divulgadoras da clínica contam sozinhas para a gerente (NUV + início conta como uma venda de início e uma da NUV). A gerente só lança as vendas que ela mesma fechou. O extrato mostra esses itens automáticos.'],
     ['1.54.1', '2026-12-16', 'Extrato de pontos: a venda total diária aparece dia por dia (valor do dia e pontos do dia), deixando claro que os dias não se somam.'],
     ['1.54.0', '2026-12-16', 'Corrida das Teles: as visitas e vendas das teles de BH contam sozinhas pela agenda (paciente que veio = visita, 1 casa a cada 5; Fechou = venda de início, 2 casas; Fechou com NUV = NUV + início, 5 casas). A gerente não lança mais visitas e vendas para as teles de BH; os outros tipos (raspagem, clareamento, documentação) continuam. O extrato mostra esses itens automáticos.'],
@@ -1609,7 +1610,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const linhas = regras.map(r => { const v = ls.filter(l => l.status === 'valido' && l.tipo_id === r.tipo_id), qtd = v.reduce((t, l) => t + Number(l.quantidade), 0), val = v.reduce((t, l) => t + Number(l.valor || 0), 0);
       const dias = {}; v.forEach(l => { dias[l.data_ref] = (dias[l.data_ref] || 0) + Number(l.valor || 0); });
       const nome = tn(r.tipo_id), auto = /automático/.test(nome); let q = qtd, pts;
-      if (auto){ const AUTO_NOME = { visitas: 'Visitas da equipe (automático)', vendas: 'Vendas das teles de BH (automático)', tele_visitas: 'Visitas da agenda (automático)', tele_inicio: 'Vendas de início da agenda (automático)', tele_nuv: 'Vendas NUV + início da agenda (automático)', div_inicio: 'Vendas de início das divulgadoras (automático)', div_nuv: 'Vendas da NUV das divulgadoras (automático)' };
+      if (auto){ const AUTO_NOME = { visitas: 'Visitas da equipe (automático)', vendas: 'Vendas das teles de BH (automático)', nuv_bh: 'NUV das teles de BH (automático)', tele_visitas: 'Visitas da agenda (automático)', tele_inicio: 'Vendas de início da agenda (automático)', tele_nuv: 'Vendas NUV + início da agenda (automático)', div_inicio: 'Vendas de início das divulgadoras (automático)', div_nuv: 'Vendas NUV assinadas da clínica (automático)' };
         const a = autos.find(x => AUTO_NOME[x.tipo] === nome); q = a ? Number(a.qtd) : 0; pts = r.modo === 'ocorrencia' ? Math.round(q * r.pontos) : Math.floor(q / Number(r.passo)) * r.pontos; if (!a) return null; }
       else pts = ptsRegra(r, qtd, val, div, Object.values(dias));
       if (!auto && !v.length) return null;
