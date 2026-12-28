@@ -730,6 +730,7 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   /* controle de versão: a mais nova primeiro; o número aparece abaixo do logo */
   const VERSOES = [
+    ['1.55.0', '2026-12-28', 'Corrida: ao clicar no nome do participante, o extrato mostra também os prêmios ganhos (casa, volta, valor), o total em R$ e quanto já foi entregue.'],
     ['1.54.3', '2026-12-17', 'Corrida das Gerentes: a venda da NUV vem das assinaturas do relatório da NUV (voucher da clínica), 3 pontos cada; a gerente não lança mais NUV. Extrato mostra "Vendas NUV assinadas da clínica". Paloma: vendas das teles de BH 1 a cada 3 e cada NUV das teles de BH (agenda) vale 3.'],
     ['1.54.2', '2026-12-16', 'Corrida das Gerentes: as vendas lançadas para as divulgadoras da clínica contam sozinhas para a gerente (NUV + início conta como uma venda de início e uma da NUV). A gerente só lança as vendas que ela mesma fechou. O extrato mostra esses itens automáticos.'],
     ['1.54.1', '2026-12-16', 'Extrato de pontos: a venda total diária aparece dia por dia (valor do dia e pontos do dia), deixando claro que os dias não se somam.'],
@@ -1600,8 +1601,9 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
     const rs = await Promise.all([
       sb.from('lancamento_campanhas').select('status, motivo_cancelamento, lancamentos!inner(id, promotor_id, clinica_id, tipo_id, quantidade, valor, data_ref, criado_em, criado_por)').eq('campanha_id', c.id).eq('lancamentos.promotor_id', uid),
       sb.from('regras_pontuacao').select('*').eq('campanha_id', c.id), sb.from('tipos_lancamento').select('id, nome, usa_valor'),
-      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('participantes').select('id, nome, papel, cargo, cargos_extra').eq('id', uid)]);
-    const er = rs.find(r => r.error); if (er){ corpo.innerHTML = '<div class="err">'+esc(msgErro(er.error))+'</div>'; return; }
+      sb.from('campanha_auto_qtd').select('*').eq('campanha_id', c.id).eq('usuario_id', uid), sb.from('participantes').select('id, nome, papel, cargo, cargos_extra').eq('id', uid),
+      sb.from('ganhadores').select('volta, conquistado_em, entregue_em, pendente_revisao, casas_premio!inner(campanha_id, casa, valor, premios(nome, tipo))').eq('alvo_tipo', 'promotor').eq('alvo_id', uid).eq('casas_premio.campanha_id', c.id)]);
+    const er = rs.slice(0, 5).find(r => r.error); if (er){ corpo.innerHTML = '<div class="err">'+esc(msgErro(er.error))+'</div>'; return; }
     const ls = rs[0].data.map(x => Object.assign({ status: x.status, motivo_cancelamento: x.motivo_cancelamento }, x.lancamentos)).sort((a, b) => a.data_ref < b.data_ref ? 1 : a.data_ref > b.data_ref ? -1 : b.id - a.id);
     const regras = rs[1].data, tipos = rs[2].data, autos = rs[3].data, u = rs[4].data[0] || {};
     const div = u.papel === 'gerente' || /^divulgador/i.test(u.cargo || '') || (u.cargos_extra || []).some(x => /divulgador/i.test(x));
@@ -1618,11 +1620,19 @@ body.em-app .wrap{max-width:none;margin:0;gap:0}
       const porDia = r.modo === 'faixa' ? Object.keys(dias).sort().map(d => ({ d, v: dias[d], p: (r.faixas || []).reduce((m, f) => dias[d] > Number(f.acima) ? Math.max(m, Number(f.pontos)) : m, 0) })) : null;
       return { porDia, nome, regra: regraTxt(r)+(r.div_passo != null && div ? ' (divulgador/gerente: '+r.div_pontos+' a cada '+Number(r.div_passo)+')' : ''), qtd: q, val, pts, usaValor: (tipos.find(t => t.id === r.tipo_id) || {}).usa_valor, auto }; }).filter(Boolean);
     const total = linhas.reduce((t, x) => t + x.pts, 0);
+    const gs = ((rs[5] && rs[5].data) || []).filter(g => !g.pendente_revisao).sort((a, b) => a.volta - b.volta || a.casas_premio.casa - b.casas_premio.casa);
+    const totPr = gs.reduce((t, g) => t + Number(g.casas_premio.valor || 0), 0), entPr = gs.filter(g => g.entregue_em).reduce((t, g) => t + Number(g.casas_premio.valor || 0), 0);
+    const premiosHtml = '<h3 style="margin:16px 0 6px">Prêmios ganhos</h3>' + (gs.length
+      ? '<div class="ex-tot"><b>'+brl(totPr)+'</b> em '+gs.length+' prêmio'+(gs.length > 1 ? 's' : '')+(entPr ? ' <span class="meta">· já entregue: '+brl(entPr)+' · falta entregar: '+brl(totPr - entPr)+'</span>' : '')+'</div>'
+        + '<table class="ex-res"><thead><tr><th>Casa</th><th>Prêmio</th><th style="text-align:right">Valor</th><th>Situação</th></tr></thead><tbody>'
+        + gs.map(g => { const cp = g.casas_premio, pr = cp.premios || {}; return '<tr><td>'+cp.casa+(g.volta > 1 ? ' <span class="meta">('+g.volta+'ª volta)</span>' : '')+'</td><td>'+esc(pr.nome || 'Prêmio')+'</td><td style="text-align:right">'+(cp.valor != null ? brl(cp.valor) : '—')+'</td><td class="meta">'+(g.entregue_em ? 'entregue' : 'a entregar')+'</td></tr>'; }).join('')
+        + '</tbody></table>'
+      : '<p class="meta">Nenhum prêmio ainda.</p>');
     corpo.innerHTML = '<div class="ex-tot"><b>'+total+'</b> casas'+(c.voltas_max && total > c.voltas_max * c.casas ? ' <span class="meta">(limite da campanha: '+(c.voltas_max * c.casas)+')</span>' : '')+'</div>'
       + '<table class="ex-res"><thead><tr><th>O quê</th><th>Lançado</th><th>Regra</th><th style="text-align:right">Casas</th></tr></thead><tbody>'
       + (linhas.map(x => '<tr><td>'+esc(x.nome)+'</td><td>'+(x.porDia ? x.porDia.map(z => dBR(z.d).slice(0, 5)+': '+brl(z.v)+' → <b>'+z.p+'</b>').join('<br>') : x.usaValor ? brl(x.val) : Number(x.qtd).toLocaleString('pt-BR'))+'</td><td class="meta">'+esc(x.regra)+'</td><td style="text-align:right"><b>'+x.pts+'</b></td></tr>').join('') || '<tr><td colspan="4" class="meta">Nada lançado ainda.</td></tr>')+'</tbody></table>'
       + (linhas.some(x => x.auto) ? '<p class="meta">Itens automáticos são contados pelo sistema (lançamento diário e agenda) e não têm lançamento para corrigir. Para mudar, corrija a agenda ou o lançamento diário.</p>' : '')
-      + '<h3 style="margin:16px 0 6px">Lançamentos</h3><ul class="items ex-lis">'
+      + premiosHtml + '<h3 style="margin:16px 0 6px">Lançamentos</h3><ul class="items ex-lis">'
       + (ls.map(l => '<li class="item" data-exl="'+l.id+'"><div><b>'+esc(tn(l.tipo_id))+'</b> · '+(l.valor != null ? brl(l.valor) : 'qtd '+Number(l.quantidade))+(l.status !== 'valido' ? ' <span class="chip off">cancelado</span>' : '')
         + '<div class="meta">Dia '+dBR(l.data_ref)+' · lançado em '+new Date(l.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })+(l.status !== 'valido' && l.motivo_cancelamento ? ' · motivo: '+esc(l.motivo_cancelamento) : '')+'</div></div>'
         + (l.status === 'valido' && eu && eu.papel !== 'promotor' ? '<div class="btns"><button type="button" class="btn ghost sm" data-exa="ed" data-id="'+l.id+'">Corrigir</button><button type="button" class="btn ghost sm" data-exa="ca" data-id="'+l.id+'">Excluir</button></div>' : '')+'<div class="ex-form" data-exform="'+l.id+'"></div></li>').join('') || '<li class="empty">Nenhum lançamento nesta campanha.</li>')+'</ul>';
